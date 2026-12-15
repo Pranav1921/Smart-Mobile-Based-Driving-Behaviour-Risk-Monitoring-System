@@ -11,7 +11,6 @@ import '../providers/theme_provider.dart';
 import '../routes/app_routes.dart';
 import '../services/haptic_service.dart';
 import '../services/sound_effect_service.dart';
-import 'upi_qr_scanner_modal.dart';
 import 'sensor_radar_modal.dart';
 import 'monthly_report_modal.dart';
 import 'realistic_vehicle_symbol.dart';
@@ -25,7 +24,6 @@ class TacticalSidebar extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = Provider.of<AuthProvider>(context);
     final trip = Provider.of<TripProvider>(context);
-    final theme = Provider.of<ThemeProvider>(context);
     final p = auth.profile;
     final cityRules = trip.currentCityRules;
 
@@ -63,7 +61,7 @@ class TacticalSidebar extends StatelessWidget {
                     Navigator.pop(context);
                     _showVehicleInfoSheet(context, p);
                   }),
-                  _sidebarItem(Icons.local_shipping_outlined, "TOTAL DELIVERIES", "${trip.history.length > 0 ? trip.history.length : 28} DONE", () {
+                  _sidebarItem(Icons.local_shipping_outlined, "TOTAL DELIVERIES", "${trip.history.isNotEmpty ? trip.history.length : 28} DONE", () {
                     Navigator.pop(context);
                     _showTotalDeliveriesSheet(context, trip);
                   }),
@@ -79,7 +77,7 @@ class TacticalSidebar extends StatelessWidget {
                     Navigator.pop(context);
                     _showShiftScheduleSheet(context, trip);
                   }),
-                  _sidebarItem(Icons.sensors_rounded, "HARDWARE SENSOR RADAR", "ESP32", () {
+                  _sidebarItem(Icons.sensors_rounded, "AI IMU TELEMATICS", "50Hz", () {
                     Navigator.pop(context);
                     SensorRadarModal.show(context);
                   }),
@@ -199,7 +197,7 @@ class TacticalSidebar extends StatelessWidget {
             border: Border.all(color: HardwarePalette.matrixBorderLight),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF23201C).withOpacity(0.02),
+                color: const Color(0xFF23201C).withValues(alpha: 0.02),
                 blurRadius: 4,
                 offset: const Offset(0, 2),
               ),
@@ -251,7 +249,7 @@ class TacticalSidebar extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           Text(
-            "ESP32-WROOM DUAL TELEMETRY",
+            "PHONE-NATIVE TELEMETRY",
             style: GoogleFonts.spaceGrotesk(fontSize: 11, fontWeight: FontWeight.bold, color: HardwarePalette.silkscreenDark),
           ),
         ],
@@ -278,7 +276,7 @@ class TacticalSidebar extends StatelessWidget {
         border: Border.all(color: HardwarePalette.matrixBorderLight, width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.02),
+            color: Colors.black.withValues(alpha: 0.02),
             blurRadius: 4,
             offset: const Offset(0, 2),
           ),
@@ -525,7 +523,7 @@ class TacticalSidebar extends StatelessWidget {
               children: [
                 Container(
                   padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(color: HardwarePalette.signalEmerald.withOpacity(0.15), borderRadius: BorderRadius.circular(10)),
+                  decoration: BoxDecoration(color: HardwarePalette.signalEmerald.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(10)),
                   child: const Icon(Icons.shield_outlined, color: HardwarePalette.signalEmerald, size: 24),
                 ),
                 const SizedBox(width: 12),
@@ -581,7 +579,7 @@ class TacticalSidebar extends StatelessWidget {
               child: ListView(
                 physics: const BouncingScrollPhysics(),
                 children: [
-                  _qnaItem("Q: How is my safety score computed?", "Safety score starts at 100% and evaluates harsh braking, rapid acceleration, sharp turns, and speed limit adherence using combined phone and ESP32 telemetry."),
+                  _qnaItem("Q: How is my safety score computed?", "Safety score starts at 100% and evaluates harsh braking, rapid acceleration, sharp turns, and speed limit adherence using phone motion, gyro, and GPS telemetry."),
                   _qnaItem("Q: How do reward points convert?", "Every safe trip completed with >90% safety score awards bonus points redeemable for fuel vouchers and vehicle maintenance."),
                   _qnaItem("Q: What triggers family WhatsApp alerts?", "Emergency deceleration events or manual SOS clicks automatically notify your registered family WhatsApp with live GPS coordinates."),
                   _qnaItem("Q: What is the Puttur zone speed limit?", "Puttur urban transit limit is set to 40 km/h and highway stretches allow 60 km/h with active geofenced violation tracking."),
@@ -619,7 +617,7 @@ class TacticalSidebar extends StatelessWidget {
             _infoRow("VEHICLE MODEL", p.vehicleName.isNotEmpty ? p.vehicleName : "Tata Ace EV / Logistics Van"),
             _infoRow("REGISTRATION PLATE", p.vehiclePlateNumber.isNotEmpty ? p.vehiclePlateNumber.toUpperCase() : "KA 19 MD 4022"),
             _infoRow("VEHICLE CLASS", p.vehicleType.isNotEmpty ? "${p.vehicleType} • ${RealisticVehicleData.find(p.vehicleType).wheelCategory}" : "Light Commercial (LCV) • 4-WHEELER"),
-            _infoRow("TELEMETRY SENSORS", "OBD-II Port + MPU-6050 ESP32 (Calibrated)"),
+            _infoRow("TELEMETRY SENSORS", "Phone accelerometer, gyroscope and GPS"),
             _infoRow("BRAKE SYSTEM STATUS", "Optimal (Hydraulic Pressure 100%)"),
             _infoRow("TIRE PRESSURE", "32 PSI (Normal)"),
             const SizedBox(height: 20),
@@ -754,9 +752,50 @@ class TacticalSidebar extends StatelessWidget {
             _infoRow("CURRENT STATUS", trip.isShiftActive ? "ACTIVE ON DUTY" : "STANDBY // RESTING"),
             _infoRow("ASSIGNED SHIFT", "Morning Logistics (08:00 AM - 05:00 PM)"),
             _infoRow("MANDATORY REST", "15 Mins after 3 Hours Continuous Drive"),
-            _infoRow("FATIGUE MONITORING", "Optimal (Zero micro-sleep detected)"),
+            _infoRow("CONTINUOUS DRIVE", "${trip.shiftDurationMinutes} Mins Active"),
+            _infoRow("FATIGUE MONITORING", trip.isFatigued ? "REST REQUIRED (Advisory Emitted)" : "Optimal (Zero micro-sleep detected)"),
             _infoRow("NEXT SCHEDULED BREAK", "01:30 PM (Lunch Interval)"),
-            const SizedBox(height: 20),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.amber.shade900.withValues(alpha: 0.25),
+                      foregroundColor: Colors.amber.shade300,
+                      side: BorderSide(color: Colors.amber.shade600.withValues(alpha: 0.5)),
+                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                    icon: const Icon(Icons.bedtime_rounded, size: 14),
+                    label: Text("TEST AI DROWSINESS", style: GoogleFonts.spaceGrotesk(fontSize: 10, fontWeight: FontWeight.bold)),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      trip.triggerDrowsinessSimulation();
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.blue.shade900.withValues(alpha: 0.25),
+                      foregroundColor: Colors.lightBlue.shade300,
+                      side: BorderSide(color: Colors.blue.shade500.withValues(alpha: 0.5)),
+                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                    icon: const Icon(Icons.thunderstorm_rounded, size: 14),
+                    label: Text("TEST MONSOON RAIN", style: GoogleFonts.spaceGrotesk(fontSize: 10, fontWeight: FontWeight.bold)),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      trip.triggerMonsoonSimulation();
+                    },
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
           ],
         ),
       ),

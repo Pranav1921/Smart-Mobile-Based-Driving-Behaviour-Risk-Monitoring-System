@@ -7,10 +7,60 @@ import {
   assignVehicleSchema,
 } from '../validators/driver.validator';
 import { Role } from '@prisma/client';
+import { prisma } from '../database/client';
 
 const router = Router();
 
-// Secure all routes with authentication middleware
+// Public or demo discovery of registered/active drivers (unauthenticated)
+router.get('/public-list', async (_req, res) => {
+  try {
+    const dbDrivers = await prisma.driver.findMany({
+      include: {
+        user: true,
+        vehicleAssignments: {
+          include: {
+            vehicle: true
+          }
+        }
+      },
+      take: 50
+    });
+    const { socketManager } = await import('../sockets/socket.manager');
+    const liveMap = socketManager.getLiveDrivers();
+    const cleanLive = liveMap.filter((d: any) => {
+      const id = String(d.id || d.driverId || '');
+      const name = String(d.name || d.driverName || '').toLowerCase();
+      return !id.startsWith('DRV-') && !name.includes('ramesh') && !name.includes('karthik') && !name.includes('ganesh') && !name.includes('suresh') && id !== 'agent-x';
+    });
+
+    const formatted = dbDrivers
+      .map((d: any) => {
+        const name = `${d.user?.firstName || ''} ${d.user?.lastName || ''}`.trim() || 'Driver';
+        const va = d.vehicleAssignments?.[0]?.vehicle;
+        const vehicle = va ? `${va.make} ${va.model}` : 'Vehicle';
+        const plate = va?.licensePlate || d.licenseNumber || '---';
+        return {
+          id: d.id,
+          driverId: d.id,
+          name,
+          vehicle,
+          plate,
+          licenseNumber: d.licenseNumber,
+          status: d.status
+        };
+      })
+      .filter((d: any) => {
+        const name = d.name.toLowerCase();
+        return !name.includes('ramesh') && !name.includes('karthik') && !name.includes('ganesh') && !name.includes('suresh');
+      });
+
+    return res.json({ success: true, data: formatted, live: cleanLive });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err?.message });
+  }
+});
+
+// Secure remaining routes with authentication middleware
 router.use(authenticate);
 
 router.get(
@@ -52,6 +102,13 @@ router.post(
   '/:id/reject',
   authorize(Role.SUPER_ADMIN, Role.FLEET_ADMIN, Role.FLEET_MANAGER),
   driverController.rejectApplication
+);
+
+// Resend credentials and password via email
+router.post(
+  '/:id/resend-credentials',
+  authorize(Role.SUPER_ADMIN, Role.FLEET_ADMIN, Role.FLEET_MANAGER),
+  driverController.resendCredentials
 );
 
 router.get('/:id', driverController.getProfile);

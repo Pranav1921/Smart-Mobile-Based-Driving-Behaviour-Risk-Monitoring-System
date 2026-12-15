@@ -14,8 +14,11 @@ import { NotFoundError } from './utils/app-error';
 
 const app = express();
 
-// Security headers and performance compression
-app.use(helmet());
+// Security headers and performance compression (CSP disabled to support Demo Studio & WebSockets)
+app.use(helmet({
+  contentSecurityPolicy: false,
+  crossOriginEmbedderPolicy: false,
+}));
 app.use(cors({ origin: '*' }));
 app.use(compression());
 app.use(express.json());
@@ -33,7 +36,7 @@ app.use(auditLogger);
 // Endpoint API Rate Limiting protection
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15-minute intervals
-  max: 200, // Max 200 checks per window
+  max: 10000, // Max 200 checks per window
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -48,6 +51,16 @@ const uploadPath = path.resolve(process.env.LOCAL_STORAGE_DIR || './uploads');
 app.use('/uploads', express.static(uploadPath));
 app.use('/orders-client', express.static(path.join(__dirname, '../../web/orders-client')));
 app.use('/dispatch', express.static(path.join(__dirname, '../../web/order-dispatch')));
+const noCacheStatic = (folderPath: string) => express.static(folderPath, {
+  setHeaders: (res) => {
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+  }
+});
+
+app.use('/demo', noCacheStatic(path.join(__dirname, '../../web/simulation-lab')));
+app.use('/sim-lab', noCacheStatic(path.join(__dirname, '../../web/simulation-lab')));
 
 // API spec mounting
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));

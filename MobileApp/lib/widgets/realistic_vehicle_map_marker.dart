@@ -23,12 +23,35 @@ class RealisticVehicleMapMarker extends StatelessWidget {
   });
 
   static String getAssetPath(String? type, String? name) {
-    final text = "${type ?? ''} ${name ?? ''}".toLowerCase();
-    // 1. Scooter (Activa, Jupiter, Dio, Electric Scooters)
+    final cleanType = (type ?? '').toLowerCase().trim();
+    final cleanName = (name ?? '').toLowerCase().trim();
+    final text = "$cleanType $cleanName".trim();
+
+    // Priority 1: Check explicit vehicle category/type first
+    if (cleanType.contains('scoot')) {
+      return 'assets/images/vehicle_scooter.png';
+    }
+    if (cleanType.contains('bike') || cleanType.contains('motorcycle')) {
+      return 'assets/images/vehicle_bike.png';
+    }
+    if (cleanType.contains('auto') || cleanType.contains('rickshaw') || cleanType.contains('3-wheel') || cleanType.contains('3_wheel')) {
+      return 'assets/images/vehicle_auto.png';
+    }
+    if (cleanType.contains('truck') || cleanType.contains('van') || cleanType.contains('lcv') || cleanType.contains('pickup') || cleanType.contains('lorry')) {
+      return 'assets/images/vehicle_truck.png';
+    }
+    if (cleanType.contains('car') || cleanType.contains('cab') || cleanType.contains('taxi') || cleanType.contains('sedan') || cleanType.contains('suv')) {
+      return 'assets/images/vehicle_car.png';
+    }
+
+    // Priority 2: Fallback to keyword search in vehicle name / model
+    // 1. Scooter / Scooty (Honda Activa, TVS Jupiter, Access, Dio, EV scooters)
     if (text.contains('scoot') ||
-        text.contains('dio') ||
         text.contains('activa') ||
         text.contains('jupiter') ||
+        text.contains('dio') ||
+        text.contains('access') ||
+        text.contains('vespa') ||
         text.contains('moped') ||
         text.contains('ather') ||
         text.contains('ola') ||
@@ -38,19 +61,10 @@ class RealisticVehicleMapMarker extends StatelessWidget {
         text.contains('ntorq')) {
       return 'assets/images/vehicle_scooter.png';
     }
-    // 2. Auto Rickshaw (Three-wheeler / Tuk-Tuk)
-    if (text.contains('auto') ||
-        text.contains('rickshaw') ||
-        text.contains('3-wheel') ||
-        text.contains('3_wheeler') ||
-        text.contains('three-wheel') ||
-        text.contains('tuk') ||
-        text.contains('ape')) {
-      return 'assets/images/vehicle_auto.png';
-    }
-    // 3. Motorcycle / Bike
-    if (text.contains('bike') ||
-        text.contains('motorcycle') ||
+
+    // 2. Motorcycle / Bike (Bajaj Pulsar, Splendor, Royal Enfield, KTM, Apache)
+    if (text.contains('motorcycle') ||
+        text.contains('bike') ||
         text.contains('pulsar') ||
         text.contains('splendor') ||
         text.contains('bullet') ||
@@ -60,10 +74,23 @@ class RealisticVehicleMapMarker extends StatelessWidget {
         text.contains('fz') ||
         text.contains('shine') ||
         text.contains('platina') ||
-        text.contains('2-wheel')) {
+        text.contains('hunter') ||
+        text.contains('classic 350')) {
       return 'assets/images/vehicle_bike.png';
     }
-    // 4. Commercial Truck / Van / Cargo
+
+    // 3. Auto Rickshaw (Three-wheeler / Tuk-Tuk)
+    if (text.contains('auto') ||
+        text.contains('rickshaw') ||
+        text.contains('3-wheel') ||
+        text.contains('3_wheeler') ||
+        text.contains('three-wheel') ||
+        text.contains('tuk') ||
+        text.contains('ape')) {
+      return 'assets/images/vehicle_auto.png';
+    }
+
+    // 4. Commercial Truck / Van / Cargo / LCV
     if (text.contains('truck') ||
         text.contains('ace') ||
         text.contains('lcv') ||
@@ -77,6 +104,7 @@ class RealisticVehicleMapMarker extends StatelessWidget {
         text.contains('dost')) {
       return 'assets/images/vehicle_truck.png';
     }
+
     // 5. Default Car / Cab / Taxi
     return 'assets/images/vehicle_car.png';
   }

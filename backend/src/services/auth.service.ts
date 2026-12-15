@@ -507,18 +507,26 @@ export class AuthService {
       ? driverCodeBadge.replace('driver_code:', '') 
       : (isApproved ? (driver?.licenseNumber || user.id) : undefined);
 
+    const isRejected = status === 'REJECTED' || status === 'rejected';
+    const rejectionReasonBadge = badges.find((b: string) => b.startsWith('rejection_reason:'));
+    const rejectionReason = rejectionReasonBadge 
+      ? rejectionReasonBadge.replace('rejection_reason:', '').trim()
+      : (isRejected ? 'Driving license or vehicle documents could not be verified on MoRTH Sarathi' : undefined);
+
     return {
       found: true,
       isApproved,
+      isRejected,
       status,
+      rejectionReason,
       email: user.email,
       name: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.name || 'Driver',
       driverCode: isApproved ? driverCode : undefined,
       zone: user.zone,
       message: isApproved
         ? 'Application approved by Regional Command Center! Credentials dispatched to your email.'
-        : status === 'REJECTED'
-        ? 'Application was rejected by Regional Command Center.'
+        : isRejected
+        ? `Application was rejected by Regional Command Center: ${rejectionReason}`
         : 'Application is currently queued and awaiting Regional Admin review.',
     };
   }

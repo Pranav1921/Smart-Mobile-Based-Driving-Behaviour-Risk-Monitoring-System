@@ -222,13 +222,11 @@ class _BurnInProtectedHUDState extends State<BurnInProtectedHUD> {
                       color: HardwarePalette.matrixBorder,
                     ),
                     TelemetryInstrumentReadout(
-                      label: "FUSED HW",
-                      value: widget.isEsp32Connected ? "ESP32" : "PHONE",
-                      unit: "IMU",
+                      label: "IMU ENGINE",
+                      value: "50Hz",
+                      unit: "NATIVE",
                       fontSize: 18,
-                      activeColor: widget.isEsp32Connected
-                          ? HardwarePalette.neonActiveGreen
-                          : HardwarePalette.chassisLabelLight,
+                      activeColor: HardwarePalette.neonActiveGreen,
                     ),
                   ],
                 ),

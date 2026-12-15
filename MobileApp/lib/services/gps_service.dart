@@ -61,24 +61,34 @@ class GpsService {
     }
   }
 
+  static final GpsKalmanFilter _kalman = GpsKalmanFilter();
+
   /// Returns a GPS position stream, requesting permission first.
   /// If permission is denied, the stream closes cleanly (no unhandled exception).
-  static Stream<Position> getLocationStream() async* {
+  static Stream<Position> getLocationStream({bool useKalmanFilter = true}) async* {
     final hasPerm = await requestPermission();
     if (!hasPerm) {
       print('[GpsService] Location permission denied.');
       return;
     }
 
-    yield* Geolocator.getPositionStream(
+    final rawStream = Geolocator.getPositionStream(
       locationSettings: const LocationSettings(
         accuracy: LocationAccuracy.high,
-        distanceFilter: 0, // CRITICAL: Set to 0 for real-time indoor/simulated testing
+        distanceFilter: 0, // Set to 0 for real-time indoor/simulated testing
         timeLimit: Duration(seconds: 10),
       ),
     ).handleError((err) {
       print('[GpsService] Location stream error: $err');
     });
+
+    if (!useKalmanFilter) {
+      yield* rawStream;
+    } else {
+      await for (final pos in rawStream) {
+        yield _kalman.filter(pos);
+      }
+    }
   }
 
   static Future<String> getAddressFromLatLng(double lat, double lng) async {
@@ -112,3 +122,75 @@ class GpsService {
     return "Coordinates (${lat.toStringAsFixed(4)}, ${lng.toStringAsFixed(4)})";
   }
 }
+
+/// Mathematical 1D/2D Kalman Filter for GPS Noise Suppression.
+/// Smooths out satellite jitter, altitude fluctuations, and velocity spikes.
+class GpsKalmanFilter {
+  final double _qMetersPerSecond; // Process noise
+  double _variance = -1; // P: Error covariance
+  double _lat = 0;
+  double _lng = 0;
+  double _speed = 0;
+  DateTime? _lastTimestamp;
+
+  GpsKalmanFilter({double qMetersPerSecond = 3.0}) : _qMetersPerSecond = qMetersPerSecond;
+
+  /// Filters an incoming raw GPS fix and returns the smoothed position.
+  Position filter(Position raw) {
+    final now = raw.timestamp;
+    final accuracy = raw.accuracy > 0 ? raw.accuracy : 5.0;
+
+    if (_variance < 0) {
+      // Initialize state with first measurement
+      _lat = raw.latitude;
+      _lng = raw.longitude;
+      _speed = raw.speed;
+      _variance = accuracy * accuracy;
+      _lastTimestamp = now;
+      return raw;
+    }
+
+    final dt = _lastTimestamp != null
+        ? (now.difference(_lastTimestamp!).inMilliseconds / 1000.0)
+        : 1.0;
+    _lastTimestamp = now;
+
+    if (dt > 0) {
+      // Prediction step: add process variance over elapsed time
+      _variance += dt * _qMetersPerSecond * _qMetersPerSecond;
+    }
+
+    // Measurement variance R = accuracy^2
+    final r = accuracy * accuracy;
+
+    // Kalman Gain K = P / (P + R)
+    final k = _variance / (_variance + r);
+
+    // Measurement update step
+    _lat = _lat + k * (raw.latitude - _lat);
+    _lng = _lng + k * (raw.longitude - _lng);
+    _speed = _speed + k * (raw.speed - _speed);
+
+    // Covariance update P = (1 - K) * P
+    _variance = (1.0 - k) * _variance;
+
+    return Position(
+      latitude: _lat,
+      longitude: _lng,
+      timestamp: raw.timestamp,
+      accuracy: accuracy * (1.0 - k),
+      altitude: raw.altitude,
+      altitudeAccuracy: raw.altitudeAccuracy,
+      heading: raw.heading,
+      headingAccuracy: raw.headingAccuracy,
+      speed: _speed < 0 ? 0 : _speed,
+      speedAccuracy: raw.speedAccuracy,
+    );
+  }
+
+  void reset() {
+    _variance = -1;
+    _lastTimestamp = null;
+  }
+}
+

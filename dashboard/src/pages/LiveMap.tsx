@@ -27,6 +27,7 @@ export default function LiveMap() {
   const [mapMode, setMapMode] = useState<string>('tactical-dark')
   const [isFullMap, setIsFullMap] = useState<boolean>(false)
   const [is3DView, setIs3DView] = useState<boolean>(false)
+  const [showTraffic, setShowTraffic] = useState<boolean>(true)
   const [showPotholes, setShowPotholes] = useState<boolean>(true)
   const [isDispatchModalOpen, setIsDispatchModalOpen] = useState<boolean>(false)
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState<boolean>(false)
@@ -91,10 +92,22 @@ export default function LiveMap() {
     return () => window.removeEventListener('smartdrive_dispatch_to_coords', handleOpenDispatch)
   }, [])
 
+  useEffect(() => {
+    const handleSelectDriver = (e: any) => {
+      const id = e.detail?.driverId || e.detail?.id;
+      if (id) {
+        setSelectedId(id);
+        setHasClosedManually(false);
+      }
+    };
+    window.addEventListener('smartdrive_select_driver', handleSelectDriver);
+    return () => window.removeEventListener('smartdrive_select_driver', handleSelectDriver);
+  }, [])
+
   const regionalDrivers = useMemo(() => {
     // Only real active drivers matching the selected region or active status!
     const baseList = liveDrivers.filter(d => {
-      if (!d || d.id === 'agent-x' || d.id === 'mobile-driver') return false;
+      if (!d || d.id === 'agent-x') return false;
       if (d.status === 'emergency' || (d as any).isDeadZone === true || d.status !== 'offline') return true;
       return isDriverInRegion(d, selectedRegion.id);
     });
@@ -116,7 +129,7 @@ export default function LiveMap() {
     }
     const emergencyDriver = regionalDrivers.find((d) => d.status === 'emergency')
     if (emergencyDriver) return emergencyDriver
-    return regionalDrivers.find((d) => d.id !== 'agent-x' && d.id !== 'mobile-driver') || null
+    return regionalDrivers.find((d) => d.id !== 'agent-x') || null
   }, [regionalDrivers, relayTroubledDriverId])
 
   // Compute selected candidate relay driver (receiving 70%)
@@ -126,19 +139,45 @@ export default function LiveMap() {
       const match = regionalDrivers.find((d) => d.id === relayCandidateId)
       if (match) return match
     }
-    return regionalDrivers.find((d) => d.id !== troubledDriver.id && d.id !== 'agent-x' && d.id !== 'mobile-driver') || null
+    return regionalDrivers.find((d) => d.id !== troubledDriver.id && d.id !== 'agent-x') || null
   }, [regionalDrivers, troubledDriver, relayCandidateId])
 
-  // Auto-select the first active streaming driver only once on initial load
+  // Keep map clean on initial load - only show drop points & routes when user clicks a vehicle
   useEffect(() => {
-    if (!hasInitialAutoSelectedRef.current && !selectedId && !hasClosedManually && regionalDrivers.length > 0) {
-      const active = regionalDrivers.find(d => d.status !== 'offline');
-      if (active) {
-        setSelectedId(active.id);
-        hasInitialAutoSelectedRef.current = true;
+    // Only auto-select if user specifically navigated via URL with a driver ID or crash alert
+    hasInitialAutoSelectedRef.current = true;
+  }, []);
+
+  // Listen for remote driver focus selections (e.g. from Demo Studio remote controller)
+  useEffect(() => {
+    if (!socket) return;
+    const handleRemoteFocus = (data: { driverId: string; driverName?: string }) => {
+      if (!data?.driverId) return;
+      const targetId = data.driverId;
+      const targetName = (data.driverName || '').toLowerCase().trim();
+      const matched = regionalDrivers.find((d: any) =>
+        d.id === targetId ||
+        d.driverId === targetId ||
+        d.userId === targetId ||
+        (targetName && d.name && d.name.toLowerCase().includes(targetName))
+      );
+      if (matched) {
+        setSelectedId(matched.id);
+        setHasClosedManually(false);
+      } else {
+        setSelectedId(targetId);
+        setHasClosedManually(false);
       }
-    }
-  }, [regionalDrivers, selectedId, hasClosedManually]);
+    };
+
+    socket.on('select_driver_focus', handleRemoteFocus);
+    socket.on('driver_focus_select', handleRemoteFocus);
+
+    return () => {
+      socket.off('select_driver_focus', handleRemoteFocus);
+      socket.off('driver_focus_select', handleRemoteFocus);
+    };
+  }, [socket, regionalDrivers]);
 
   const handleSelectDriver = (id: string | null) => {
     setSelectedId(id)
@@ -202,6 +241,7 @@ export default function LiveMap() {
         geofences={liveGeofences}
         onDeleteGeofence={emitDeleteGeofence}
         mapMode={mapMode}
+        showTraffic={showTraffic}
         activeRegion={selectedRegion}
         isFullMap={isFullMap}
         relayTroubledDriver={troubledDriver}
@@ -212,8 +252,9 @@ export default function LiveMap() {
         }}
       />
 
-      {/* SLEEK MINIMAL HUD - TOP LEFT SECTOR & DRIVER SELECTOR */}
-      <div className="absolute top-4 left-4 z-[400] flex items-center gap-2 pointer-events-none">
+      {/* SLEEK MINIMAL HUD - UNIFIED RESPONSIVE TOP BAR (NO OVERLAP) */}
+      <div className="absolute top-4 left-4 right-4 z-[400] flex flex-wrap items-start justify-between gap-2 pointer-events-none">
+        {/* TOP LEFT SECTOR & DRIVER SELECTOR */}
         <div className="bg-slate-950/90 backdrop-blur-xl rounded-2xl h-11 px-4 border border-slate-700/60 shadow-2xl pointer-events-auto flex items-center gap-3">
           <div className="flex items-center gap-2">
             <span className={cn("w-2.5 h-2.5 rounded-full", isConnected ? "bg-emerald-400 shadow-[0_0_10px_#10b981]" : "bg-rose-500 animate-pulse")} />
@@ -236,10 +277,9 @@ export default function LiveMap() {
             </select>
           </div>
         </div>
-      </div>
 
-      {/* SLEEK MINIMAL HUD - TOP RIGHT ACTIONS BAR */}
-      <div className="absolute top-4 right-4 z-[400] flex items-center gap-2 pointer-events-none flex-wrap justify-end">
+        {/* TOP RIGHT ACTIONS BAR */}
+        <div className="flex items-center gap-2 pointer-events-none flex-wrap justify-end">
         {/* 70/30 REGIONAL RELAY TOGGLE BUTTON */}
         <button
           onClick={() => {
@@ -274,6 +314,21 @@ export default function LiveMap() {
               ))}
           </select>
         </div>
+
+        {/* LIVE REAL-TIME TRAFFIC FLOW TOGGLE */}
+        <button
+          onClick={() => setShowTraffic(!showTraffic)}
+          className={cn(
+            "h-11 px-3.5 rounded-2xl font-black text-[10px] uppercase tracking-wider transition-all shadow-xl pointer-events-auto cursor-pointer flex items-center gap-1.5 active:scale-95",
+            showTraffic
+              ? "bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-slate-950 shadow-amber-500/40 ring-2 ring-amber-400/50"
+              : "bg-slate-950/90 text-amber-400 border border-amber-500/40 hover:bg-amber-950/40"
+          )}
+          title="Toggle Real-Time Google Traffic Congestion Flow"
+        >
+          <span className="text-xs">🚦</span>
+          <span>{showTraffic ? 'Traffic: ON' : 'Traffic: OFF'}</span>
+        </button>
 
         {/* 3D PERSPECTIVE TILT TOGGLE */}
         <button
@@ -331,6 +386,7 @@ export default function LiveMap() {
         >
           {isFullMap ? 'Focus' : 'Global'}
         </button>
+        </div>
       </div>
 
       {/* SELECTION PANEL */}

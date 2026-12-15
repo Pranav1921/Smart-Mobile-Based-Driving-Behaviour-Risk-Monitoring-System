@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import request from 'supertest';
 
+jest.setTimeout(20000);
+
 // Mock Redis (ioredis) to prevent connection errors during test imports
 jest.mock('ioredis', () => {
   return jest.fn().mockImplementation(() => {

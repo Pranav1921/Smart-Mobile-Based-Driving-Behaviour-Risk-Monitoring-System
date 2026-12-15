@@ -220,15 +220,15 @@ class _AlertsScreenState extends State<AlertsScreen> with SingleTickerProviderSt
                           backgroundColor: HardwarePalette.debossedChassis,
                           radius: 2,
                         ),
-                        child: Icon(
-                          sensor.isEsp32Connected ? Icons.speed_rounded : Icons.sensors_off_rounded,
-                          color: sensor.isEsp32Connected ? HardwarePalette.neonActiveGreen : HardwarePalette.chassisLabelDim,
+                        child: const Icon(
+                          Icons.speed_rounded,
+                          color: HardwarePalette.neonActiveGreen,
                           size: 16,
                         ),
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        "LIVE IMU SENSOR CHASSIS",
+                        "LIVE SMARTPHONE 6-AXIS IMU",
                         style: HardwareTypography.ndotHeader(color: HardwarePalette.pureWhite, fontSize: 11),
                       ),
                     ],
@@ -237,13 +237,13 @@ class _AlertsScreenState extends State<AlertsScreen> with SingleTickerProviderSt
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: HardwareDeco.stampedCard(
                       backgroundColor: HardwarePalette.debossedChassis,
-                      borderColor: sensor.isEsp32Connected ? HardwarePalette.neonActiveGreen : HardwarePalette.matrixBorder,
+                      borderColor: HardwarePalette.neonActiveGreen,
                       radius: 2,
                     ),
                     child: Text(
-                      sensor.isEsp32Connected ? "ONLINE (ESP32)" : "NOT CONNECTED",
+                      "50Hz ACTIVE (AI SHIELD)",
                       style: HardwareTypography.jetBrainsLabel(
-                        color: sensor.isEsp32Connected ? HardwarePalette.neonActiveGreen : HardwarePalette.chassisLabelDim,
+                        color: HardwarePalette.neonActiveGreen,
                         fontSize: 8.5,
                       ),
                     ),
@@ -252,9 +252,9 @@ class _AlertsScreenState extends State<AlertsScreen> with SingleTickerProviderSt
               ),
               const SizedBox(height: 6),
               Text(
-                "DATA FEED: ${sensor.isEsp32Connected ? 'ESP32 HARDWARE CHASSIS NODE' : 'PHONE BUILT-IN 6-AXIS MOTION SENSORS'}",
+                "DATA FEED: PHONE BUILT-IN 6-AXIS MOTION SENSORS",
                 style: HardwareTypography.jetBrainsLabel(
-                  color: sensor.isEsp32Connected ? HardwarePalette.neonActiveGreen : const Color(0xFF38BDF8),
+                  color: const Color(0xFF38BDF8),
                   fontSize: 7.5,
                 ),
               ),
@@ -266,7 +266,7 @@ class _AlertsScreenState extends State<AlertsScreen> with SingleTickerProviderSt
                     "${sensor.gyroZ.toStringAsFixed(2)} RAD/S",
                     Icons.screen_rotation_rounded,
                     const Color(0xFF38BDF8),
-                    sensor.isEsp32Connected ? "ESP32 Gyro" : "Phone Gyro",
+                    "Phone Gyro",
                   ),
                   const SizedBox(width: 8),
                   _telemetryTile(
@@ -282,7 +282,7 @@ class _AlertsScreenState extends State<AlertsScreen> with SingleTickerProviderSt
                     "${sensor.gForceY.abs().toStringAsFixed(2)} G",
                     Icons.directions_car_rounded,
                     HardwarePalette.neonActiveGreen,
-                    sensor.isEsp32Connected ? "ESP32 Accel" : "Phone Accel",
+                    "Phone Accel",
                   ),
                 ],
               ),
@@ -292,29 +292,6 @@ class _AlertsScreenState extends State<AlertsScreen> with SingleTickerProviderSt
 
         const SizedBox(height: 14),
 
-        // 2. Quick Test Simulation Triggers
-        Text(
-          "TEST HARDWARE EVENT INJECTION",
-          style: HardwareTypography.jetBrainsLabel(color: HardwarePalette.chassisLabelDim, fontSize: 9.0),
-        ),
-        const SizedBox(height: 8),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          physics: const ClampingScrollPhysics(),
-          child: Row(
-            children: [
-              _testBtn("GYRO SWERVE", () => sensor.simulateSensorAlert("gyro"), const Color(0xFF38BDF8)),
-              const SizedBox(width: 6),
-              _testBtn("ROAD VIBRATION", () => sensor.simulateSensorAlert("vibration"), HardwarePalette.industrialAmber),
-              const SizedBox(width: 6),
-              _testBtn("POTHOLE IMPACT", () => sensor.simulateSensorAlert("pothole"), HardwarePalette.industrialAmber),
-              const SizedBox(width: 6),
-              _testBtn("HARSH BRAKING", () => sensor.simulateSensorAlert("braking"), HardwarePalette.criticalRed),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 16),
 
         // 3. Alert History Log
         Row(

@@ -41,6 +41,14 @@ export interface SocketContextType {
     longitude: number;
     vehiclePlate?: string;
     timestamp: number;
+    orderId?: string;
+    dropAddress?: string;
+    pickupAddress?: string;
+    dropLat?: number;
+    dropLng?: number;
+    packageItems?: string;
+    totalAmount?: number;
+    hasActiveOrder?: boolean;
   } | null;
   setBreakdownAlert: (alert: any | null) => void;
   latestLockedEvidence: {
@@ -68,6 +76,9 @@ export interface SocketContextType {
   crossDeliveryToast: { title: string; message: string; type: 'available' | 'confirmed' } | null;
   dismissCrossDeliveryToast: () => void;
   sameDirectionSummary: { count: number; pairs: any[] } | null;
+  trafficCorridors: any[];
+  trafficCondition: any | null;
+  emitSetTrafficCondition: (data: { level?: 'CLEAR' | 'MODERATE' | 'HEAVY'; corridorId?: string; speedLimit?: number; roadName?: string; delayMinutes?: number; driverId?: string }) => void;
 }
 
 const defaultContext: SocketContextType = {
@@ -75,6 +86,9 @@ const defaultContext: SocketContextType = {
   livePotholes: [],
   liveGeofences: [],
   ruleViolations: [],
+  trafficCorridors: [],
+  trafficCondition: null,
+  emitSetTrafficCondition: () => {},
   isConnected: false,
   crashAlertDriver: null,
   setCrashAlertDriver: () => {},

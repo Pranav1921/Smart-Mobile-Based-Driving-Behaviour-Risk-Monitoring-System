@@ -4,7 +4,7 @@ import { motion } from 'framer-motion'
 import { Flame, Gauge, TrendingDown, CornerUpRight, ShieldAlert, Activity } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { GlassCard } from '@/components/ui/GlassCard'
-import { drivers } from '@/data/mockData'
+// Mock data removed
 import { resolveActiveRegion } from '@/data/regionsData'
 import { cn, seeded } from '@/lib/utils'
 import { HeatmapLayer } from '@/components/map/HeatmapLayer'
@@ -45,26 +45,26 @@ const EVENT_NAMES: Record<LayerKey, string[]> = {
   turn:      ['Sharp Cornering', 'Lane Deviation', 'High-G Turn', 'Abrupt Swerve'],
 }
 
-function buildPoints(activeKey: LayerKey, color: string): HeatPointMeta[] {
+function buildPoints(activeKey: LayerKey, color: string, driversList: any[]): HeatPointMeta[] {
   const pts: HeatPointMeta[] = []
-  drivers.forEach((d, di) => {
-    d.route.forEach((p, i) => {
-      const w = seeded(di * 3 + i)
-      pts.push({
-        lat: p.lat + (seeded(di + i) - 0.5) * 0.006,
-        lng: p.lng + (seeded(di * 2 + i) - 0.5) * 0.006,
-        w,
-        color,
-        intensity: w < 0.33 ? 'Low' : w < 0.66 ? 'Medium' : 'High',
-        label: EVENT_NAMES[activeKey][Math.floor(seeded(di * 5 + i) * EVENT_NAMES[activeKey].length)],
-      })
+  driversList.forEach((d, di) => {
+    const lat = d.location?.lat ?? d.latitude ?? 12.7749
+    const lng = d.location?.lng ?? d.longitude ?? 75.2023
+    const w = Math.min(1.0, Math.max(0.2, (Number(d.harshBrakingCount || 0) + Number(d.overspeedCount || 0)) * 0.2 + seeded(di * 3) * 0.4))
+    pts.push({
+      lat: lat + (seeded(di) - 0.5) * 0.008,
+      lng: lng + (seeded(di * 2) - 0.5) * 0.008,
+      w,
+      color,
+      intensity: w < 0.33 ? 'Low' : w < 0.66 ? 'Medium' : 'High',
+      label: EVENT_NAMES[activeKey][Math.floor(seeded(di * 5) * EVENT_NAMES[activeKey].length)] || 'Field Telemetry Hazard',
     })
   })
   return pts
 }
 
 export default function Heatmaps() {
-  const { livePotholes } = useSocket()
+  const { livePotholes, liveDrivers } = useSocket()
   const activeRegion = resolveActiveRegion()
   const [layer, setLayer] = useState<LayerKey>('potholes')
   const active = LAYERS.find((l) => l.key === layer)!
@@ -83,7 +83,7 @@ export default function Heatmaps() {
       }
     })
   } else {
-    pts = buildPoints(layer, active.color)
+    pts = buildPoints(layer, active.color, liveDrivers)
   }
 
   // Convert to HeatmapLayer format

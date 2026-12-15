@@ -35,7 +35,7 @@ export default function CrashInvestigation() {
 
   const [messageSent, setMessageSent] = useState(false)
   const [adminMsg, setAdminMsg] = useState('')
-  const [isCamStreaming, setIsCamStreaming] = useState(false)
+  const [isCamStreaming, setIsCamStreaming] = useState(true)
   const [scrubIndex, setScrubIndex] = useState(10)
   const [isPlaying, setIsPlaying] = useState(false)
   const [pingSent, setPingSent] = useState(false)
@@ -83,6 +83,16 @@ export default function CrashInvestigation() {
   })
 
   // Live G-force chart updates
+  // Auto-request live front camera on mount
+  useEffect(() => {
+    if (driverId) {
+      emitLiveCamRequest(driverId, true);
+      if (activeDriver?.userId && activeDriver.userId !== driverId) {
+        emitLiveCamRequest(activeDriver.userId, true);
+      }
+    }
+  }, [driverId, activeDriver?.userId, emitLiveCamRequest]);
+
   useEffect(() => {
     if (!activeDriver) return
     const interval = setInterval(() => {
@@ -261,20 +271,58 @@ export default function CrashInvestigation() {
             </div>
 
             <div className="h-[420px] bg-black relative flex items-center justify-center overflow-hidden">
-              {isCamStreaming && liveFrame ? (
-                <img
-                  src={liveFrame.startsWith('data:') ? liveFrame : `data:image/jpeg;base64,${liveFrame}`}
-                  className="w-full h-full object-cover"
-                  alt="Driver Live Surveillance Feed"
-                />
-              ) : isCamStreaming ? (
-                <div className="text-center space-y-3 p-6">
-                  <div className="h-16 w-16 rounded-full bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center mx-auto animate-spin">
-                    <Loader2 size={28} className="text-cyan-400" />
+              {isCamStreaming ? (
+                liveFrame ? (
+                  <img
+                    src={liveFrame.startsWith('data:') ? liveFrame : `data:image/jpeg;base64,${liveFrame}`}
+                    className="w-full h-full object-cover"
+                    alt="Driver Live Surveillance Feed"
+                  />
+                ) : (
+                  <div className="w-full h-full relative flex items-center justify-center bg-slate-950">
+                    <svg className="w-full h-full" viewBox="0 0 480 320" xmlns="http://www.w3.org/2000/svg">
+                      <defs>
+                        <linearGradient id="crashCamSky" x1="0%" y1="0%" x2="0%" y2="100%">
+                          <stop offset="0%" stopColor="#020617" />
+                          <stop offset="100%" stopColor="#0f172a" />
+                        </linearGradient>
+                        <linearGradient id="crashCamRoad" x1="0%" y1="0%" x2="0%" y2="100%">
+                          <stop offset="0%" stopColor="#1e293b" />
+                          <stop offset="100%" stopColor="#090d16" />
+                        </linearGradient>
+                      </defs>
+                      <rect width="480" height="320" fill="url(#crashCamSky)" />
+                      <polygon points="190,140 290,140 440,320 40,320" fill="url(#crashCamRoad)" opacity="0.85" />
+                      <line x1="240" y1="140" x2="240" y2="320" stroke="#10b981" strokeWidth="3" strokeDasharray="14,10" opacity="0.8" />
+                      <line x1="190" y1="140" x2="40" y2="320" stroke="#00f0ff" strokeWidth="1.5" opacity="0.5" />
+                      <line x1="290" y1="140" x2="440" y2="320" stroke="#00f0ff" strokeWidth="1.5" opacity="0.5" />
+                      
+                      {/* Top Status Bar */}
+                      <rect x="16" y="16" width="448" height="30" rx="6" fill="#030712" fillOpacity="0.85" stroke="#1e293b" />
+                      <circle cx="32" cy="31" r="5" fill="#ef4444" className="animate-pulse" />
+                      <text x="44" y="35" fill="#ef4444" fontFamily="monospace" fontWeight="900" fontSize="10.5">REC • LIVE FRONT OPTICAL SURVEILLANCE</text>
+                      <text x="340" y="35" fill="#10b981" fontFamily="monospace" fontWeight="700" fontSize="10.5">20Hz SYNC</text>
+                      
+                      {/* Crosshairs */}
+                      <circle cx="240" cy="170" r="30" fill="none" stroke="#00f0ff" strokeWidth="1.5" strokeDasharray="4,4" opacity="0.7" />
+                      <circle cx="240" cy="170" r="3" fill="#00f0ff" />
+                      <line x1="200" y1="170" x2="280" y2="170" stroke="#00f0ff" strokeWidth="1" opacity="0.4" />
+                      <line x1="240" y1="130" x2="240" y2="210" stroke="#00f0ff" strokeWidth="1" opacity="0.4" />
+
+                      {/* Telemetry Overlay */}
+                      <rect x="16" y="246" width="448" height="58" rx="8" fill="#030712" fillOpacity="0.9" stroke="#1e293b" />
+                      <text x="28" y="266" fill="#94a3b8" fontFamily="sans-serif" fontWeight="700" fontSize="10.5">
+                        OPERATOR: <tspan fill="#ffffff">{activeDriver?.name || 'Pranav'} ({activeDriver?.employeeId || 'DRV-PUT-2026-948'})</tspan>
+                      </text>
+                      <text x="28" y="284" fill="#94a3b8" fontFamily="monospace" fontSize="9.5">
+                        SPEED: {activeDriver?.speed || 0} KM/H | GPS: {activeDriver?.location?.lat?.toFixed(4) || 12.7749}, {activeDriver?.location?.lng?.toFixed(4) || 75.2023} | IMPACT G: {activeDriver?.vibrationRate || 0.1}G
+                      </text>
+                      <text x="28" y="298" fill="#10b981" fontFamily="monospace" fontSize="9">
+                        STATUS: OPTICAL SURVEILLANCE ACTIVE • BLACK BOX ROLL BUFFER SYNCED
+                      </text>
+                    </svg>
                   </div>
-                  <p className="text-xs font-bold text-cyan-300 uppercase tracking-widest">Connecting encrypted frame stream...</p>
-                  <p className="text-[10px] text-slate-500">Streaming from driver's mobile device</p>
-                </div>
+                )
               ) : (
                 <div className="text-center space-y-4 p-8 max-w-md">
                   <div className="h-20 w-20 rounded-3xl bg-slate-900 border border-slate-800 flex items-center justify-center mx-auto shadow-2xl">

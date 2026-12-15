@@ -31,8 +31,21 @@ export default function Events() {
   const { liveDrivers, crashAlertDriver, sosAlertDriver, ruleViolations } = useSocket()
   const [eventList, setEventList] = useState<FleetEvent[]>([])
   const [sev, setSev] = useState<Severity | 'all'>('all')
+  const [selectedDriver, setSelectedDriver] = useState<string>('all')
   const [searchTerm, setSearchTerm] = useState('')
   const [isRefreshing, setIsRefreshing] = useState(false)
+
+  const driverOptions = useMemo(() => {
+    const map = new Map<string, string>()
+    eventList.forEach((e) => {
+      if (e.driverId && e.driverName) map.set(e.driverId, e.driverName)
+    })
+    liveDrivers.forEach((d) => {
+      if (d.id && d.name) map.set(d.id, d.name)
+      if (d.driverId && d.name) map.set(d.driverId, d.name)
+    })
+    return Array.from(map.entries()).map(([id, name]) => ({ id, name }))
+  }, [eventList, liveDrivers])
 
   const loadEvents = () => {
     setIsRefreshing(true)
@@ -52,32 +65,40 @@ export default function Events() {
   // Listen for real-time incoming rule violation alerts
   useEffect(() => {
     if (ruleViolations.length > 0) {
-      const latest = ruleViolations[0]
-      const eventType: EventType = latest.ruleType === 'ONE_WAY_BREACH' 
-        ? 'one_way_breach' 
-        : latest.ruleType === 'SCHOOL_ZONE_SPEEDING' 
-        ? 'school_zone_speed' 
-        : 'rule_violation'
+      const mapped = ruleViolations.map((latest) => {
+        const rType = String(latest.ruleType || '').toUpperCase()
+        let eventType: EventType = 'rule_violation'
+        if (rType.includes('BRAKE')) eventType = 'harsh_braking'
+        else if (rType.includes('ACCEL') || rType.includes('LAUNCH')) eventType = 'harsh_acceleration'
+        else if (rType.includes('TURN') || rType.includes('SWERVE')) eventType = 'sharp_turn'
+        else if (rType.includes('SPEED')) eventType = 'overspeed'
+        else if (rType.includes('POTHOLE') || rType.includes('BUMP')) eventType = 'pothole_hazard'
+        else if (rType.includes('CRASH') || rType.includes('COLLISION')) eventType = 'crash'
+        else if (latest.ruleType === 'ONE_WAY_BREACH') eventType = 'one_way_breach'
+        else if (latest.ruleType === 'SCHOOL_ZONE_SPEEDING') eventType = 'school_zone_speed'
 
-      const newEvt: FleetEvent = {
-        id: latest.id || `violation-${Date.now()}`,
-        driverId: latest.driverId,
-        driverName: latest.driverName || 'Field Operator',
-        vehicleReg: 'KA-19-LIVE',
-        type: eventType,
-        severity: latest.severity || 'high',
-        location: {
-          lat: latest.latitude,
-          lng: latest.longitude,
-        },
-        locationName: latest.roadName || `${latest.roadType} Sector`,
-        time: 'Just now',
-        value: `${latest.ruleTitle}: ${latest.description}`,
-      }
+        return {
+          id: latest.id || `violation-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+          driverId: latest.driverId,
+          driverName: latest.driverName || 'Field Operator',
+          vehicleReg: 'KA-19-PT-2026',
+          type: eventType,
+          severity: (latest.severity as any) || 'high',
+          location: {
+            lat: latest.latitude ?? 12.7749,
+            lng: latest.longitude ?? 75.2023,
+          },
+          locationName: latest.roadName || `${latest.roadType || 'Sector'} Corridor`,
+          time: 'Just now',
+          value: `${latest.ruleTitle || 'Telemetry Event'}: ${latest.description || 'Threshold exceeded'}`,
+        } as FleetEvent
+      })
 
       setEventList((prev) => {
-        if (prev.some((e) => e.id === newEvt.id)) return prev
-        return [newEvt, ...prev]
+        const existingIds = new Set(prev.map((e) => e.id))
+        const newItems = mapped.filter((m) => !existingIds.has(m.id))
+        if (newItems.length === 0) return prev
+        return [...newItems, ...prev]
       })
     }
   }, [ruleViolations])
@@ -145,15 +166,19 @@ export default function Events() {
   const filteredList = useMemo(() => {
     return eventList.filter((e) => {
       const matchesSev = sev === 'all' || e.severity === sev
+      const matchesDriver =
+        selectedDriver === 'all' ||
+        e.driverId === selectedDriver ||
+        (e.driverName && e.driverName.toLowerCase().trim() === selectedDriver.toLowerCase().trim())
       const matchesSearch =
         searchTerm === '' ||
         e.driverName.toLowerCase().includes(searchTerm.toLowerCase()) ||
         e.locationName.toLowerCase().includes(searchTerm.toLowerCase()) ||
         e.type.toLowerCase().includes(searchTerm.toLowerCase()) ||
         (e.value && e.value.toLowerCase().includes(searchTerm.toLowerCase()))
-      return matchesSev && matchesSearch
+      return matchesSev && matchesDriver && matchesSearch
     })
-  }, [eventList, sev, searchTerm])
+  }, [eventList, sev, selectedDriver, searchTerm])
 
   const stats = useMemo(() => {
     const total = eventList.length
@@ -262,27 +287,48 @@ export default function Events() {
         />
       </div>
 
-      {/* ── SEVERITY FILTER RACK ────────────────────────────────────────── */}
+      {/* ── SEVERITY & DRIVER FILTER RACK ────────────────────────────────────────── */}
       <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
-        <div className="debossed-well p-1.5 rounded-2xl flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          {SEVERITIES.map((s) => (
-            <motion.button
-              key={s}
-              whileTap={{ scale: 0.95 }}
-              onClick={() => setSev(s)}
-              className={cn(
-                'h-9 px-4 rounded-xl font-space font-black text-[10px] uppercase tracking-widest transition-all cursor-pointer flex items-center gap-1.5',
-                sev === s
-                  ? s === 'critical'
-                    ? 'bg-rose-600 text-white shadow-md'
-                    : 'bg-primary text-white shadow-md'
-                  : 'text-muted-foreground hover:text-foreground'
-              )}
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="debossed-well p-1.5 rounded-2xl flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            {SEVERITIES.map((s) => (
+              <motion.button
+                key={s}
+                whileTap={{ scale: 0.95 }}
+                onClick={() => setSev(s)}
+                className={cn(
+                  'h-9 px-4 rounded-xl font-space font-black text-[10px] uppercase tracking-widest transition-all cursor-pointer flex items-center gap-1.5',
+                  sev === s
+                    ? s === 'critical'
+                      ? 'bg-rose-600 text-white shadow-md'
+                      : 'bg-primary text-white shadow-md'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                {s === 'critical' && <span className="h-1.5 w-1.5 rounded-full bg-white animate-ping" />}
+                <span>{s}</span>
+              </motion.button>
+            ))}
+          </div>
+
+          {/* Driver Select Filter */}
+          <div className="relative">
+            <select
+              value={selectedDriver}
+              onChange={(e) => setSelectedDriver(e.target.value)}
+              className="h-10 px-3.5 pr-8 rounded-xl bg-secondary border border-border text-xs font-mono font-bold text-foreground outline-none cursor-pointer focus:border-primary transition-all appearance-none uppercase"
             >
-              {s === 'critical' && <span className="h-1.5 w-1.5 rounded-full bg-white animate-ping" />}
-              <span>{s}</span>
-            </motion.button>
-          ))}
+              <option value="all">🚗 All Drivers ({driverOptions.length})</option>
+              {driverOptions.map((d) => (
+                <option key={d.id} value={d.id}>
+                  👤 {d.name}
+                </option>
+              ))}
+            </select>
+            <div className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-[10px]">
+              ▼
+            </div>
+          </div>
         </div>
 
         <div className="font-pixel text-[9px] text-muted-foreground uppercase tracking-widest">
@@ -372,10 +418,10 @@ export default function Events() {
                             e.severity === 'critical'
                               ? 'bg-rose-500 text-white animate-pulse'
                               : e.severity === 'high'
-                              ? 'bg-rose-500/20 border border-rose-500/40 text-rose-500'
-                              : e.severity === 'medium'
-                              ? 'bg-amber-500/20 border border-amber-500/40 text-amber-500'
-                              : 'bg-secondary text-muted-foreground border border-border'
+                                ? 'bg-rose-500/20 border border-rose-500/40 text-rose-500'
+                                : e.severity === 'medium'
+                                  ? 'bg-amber-500/20 border border-amber-500/40 text-amber-500'
+                                  : 'bg-secondary text-muted-foreground border border-border'
                           )}
                         >
                           {e.severity}

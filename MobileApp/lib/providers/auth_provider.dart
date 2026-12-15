@@ -36,6 +36,7 @@ class AuthProvider extends ChangeNotifier {
       _profile = savedProfile;
       _driverCode = savedProfile.driverId;
       _isAuthenticated = true;
+      SocketService.setCurrentDriver(id: savedProfile.driverId, name: savedProfile.name);
       SocketService.initSocket();
       onDriverChanged?.call(_profile.driverId);
     }
@@ -77,6 +78,7 @@ class AuthProvider extends ChangeNotifier {
         _isAuthenticated = true;
         _isLoading = false;
         _lastErrorMessage = null;
+        SocketService.setCurrentDriver(id: _profile.driverId, name: _profile.name);
         SocketService.initSocket();
         onDriverChanged?.call(_profile.driverId);
         notifyListeners();
@@ -347,6 +349,7 @@ class AuthProvider extends ChangeNotifier {
     _driverCode = null;
     _lastErrorMessage = null;
     await LocalStorageService.clearAll(driverId: prevId);
+    SocketService.clearPendingTelemetry();
     SocketService.dispose();
     onDriverChanged?.call(null);
     notifyListeners();

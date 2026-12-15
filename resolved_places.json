@@ -1,0 +1,170 @@
+{
+  "Government Hospital, Puttur": {
+    "lat": 12.7426155,
+    "lng": 75.2749099,
+    "display": "Sarve Government Hostel, Puttur Ninthikal Road, Bedrala, Puttur, Putturu taluk, Dakshina Kannada, Karnataka, 574202, India",
+    "region": "puttur"
+  },
+  "Adarsha Hospital, Puttur": {
+    "lat": 12.7651044,
+    "lng": 75.2079399,
+    "display": "Adarsha Hospital, Puttur, Main Road, \u0cac\u0ca8\u0ccd\u0ca8\u0cc2\u0cb0\u0cc1, Puttur, Putturu taluk, Dakshina Kannada, Karnataka, 574201, India",
+    "region": "puttur"
+  },
+  "St. Aloysius College, Mangalore": {
+    "lat": 12.8746179,
+    "lng": 74.8456628,
+    "display": "Main Pool - St. Aloysius College Swimming Pool, St Aloysius Internal Road, Bendoor, Mangaluru, Mangaluru taluk, Dakshina Kannada, Karnataka, 575001, India",
+    "region": "mangalore"
+  },
+  "St. Agnes College, Mangalore": {
+    "lat": 12.877829,
+    "lng": 74.8590304,
+    "display": "St. Agnes Centre for Post Graduate Studies And Research, Balmatta Road, Bikarnakatte, Nanthoor, Mangaluru, Mangaluru taluk, Dakshina Kannada, Karnataka, 575001, India",
+    "region": "mangalore"
+  },
+  "Sharada Vidyalaya, Mangalore": {
+    "lat": 12.8766702,
+    "lng": 74.8395225,
+    "display": "Sharada Vidyalaya, PVS Kalakunja Road, Dongerkeri, Kudroli, Mangaluru, Mangaluru taluk, Dakshina Kannada, Karnataka, 575003, India",
+    "region": "mangalore"
+  },
+  "Wenlock Hospital, Mangalore": {
+    "lat": 12.8671425,
+    "lng": 74.8427701,
+    "display": "Government Wenlock Hospital , Mangalore, Market Road, Attavar, Mangaluru, Mangaluru taluk, Dakshina Kannada, Karnataka, 575001, India",
+    "region": "mangalore"
+  },
+  "SVS College, Bantwal": {
+    "lat": 12.9113559,
+    "lng": 75.0414117,
+    "display": "Sri Venkataramana Swami College, NH73, Kinnibettu, Jakribettu, Bantwal taluk, Dakshina Kannada, Karnataka, 574211, India",
+    "region": "bantwal"
+  },
+  "SDM College, Ujire": {
+    "lat": 12.9883233,
+    "lng": 75.3375089,
+    "display": "SDM PG College, SH37, Ujire, Beltangadi taluk, Dakshina Kannada, Karnataka, 574240, India",
+    "region": "belthangady"
+  },
+  "Belthangady": {
+    "lat": 12.9847719,
+    "lng": 75.2808473,
+    "display": "Belthangady Court, NH73, Maddadka, Guruvayanakere, Beltangadi taluk, Dakshina Kannada, Karnataka, 574228, India",
+    "region": "belthangady"
+  },
+  "Nehru Memorial College, Sullia": {
+    "lat": 12.5539203,
+    "lng": 75.3824451,
+    "display": "Nehru Memorial College, Kurunjibhag Road, Sulya, Sulya taluk, Dakshina Kannada, Karnataka, 574239, India",
+    "region": "sullia"
+  },
+  "Kasturba Medical College, Manipal": {
+    "lat": 13.3537344,
+    "lng": 74.7891335,
+    "display": "Kasturba Medical College, Perampalli Nekkar Krishnadasa Marga, Indrali, Manipal, Udupi taluku, Udupi, Karnataka, 576101, India",
+    "region": "udupi"
+  },
+  "MGM College, Udupi": {
+    "lat": 13.347071,
+    "lng": 74.7660634,
+    "display": "Mahatma Gandhi Memorial College, Malpe - Manipal Road, Indrali, Udupi, Udupi taluku, Udupi, Karnataka, 576101, India",
+    "region": "udupi"
+  },
+  "Christian High School, Udupi": {
+    "lat": 13.3306181,
+    "lng": 74.7490957,
+    "display": "Christian High School, Udupi, Kavi Muddana Marg, Brahmagiri, Kinnimulki, Udupi taluku, Udupi, Karnataka, 576101, India",
+    "region": "udupi"
+  },
+  "Bishop Cotton Boys' School, Bangalore": {
+    "lat": 12.9684294,
+    "lng": 77.5991901,
+    "display": "Bishop Cotton Boys School, Saint Mark's Road, D'Souza Layout, Shanthala Nagar, Ashokanagar, Bengaluru Central City Corporation, Bengaluru, Bangalore North, Bengaluru Urban, Karnataka, 560001, India",
+    "region": "bengaluru_south"
+  },
+  "Baldwin Boys' High School, Bangalore": {
+    "lat": 12.9623723,
+    "lng": 77.6061827,
+    "display": "Baldwin Boys High School, Serpentine Street, Arab Lines, Ashok Nagar, Ashokanagar, Bengaluru Central City Corporation, Bengaluru, Bangalore North, Bengaluru Urban, Karnataka, 560025, India",
+    "region": "bengaluru_south"
+  },
+  "National Public School, Jayanagar": {
+    "lat": 12.9285812,
+    "lng": 77.5880134,
+    "display": "National Public School Jayanagar, 30th Cross Road, Geetha Colony, Jayanagar 4th Block, Byrasandra, Bengaluru South City Corporation, Bengaluru, Bangalore South, Bengaluru Urban, Karnataka, 560011, India",
+    "region": "bengaluru_south"
+  },
+  "St. Joseph's Boys' High School, Museum Road, Bangalore": {
+    "lat": 12.9717322,
+    "lng": 77.6035354,
+    "display": "St. Joseph's Boys High School, 27, Museum Road, Shanthala Nagar, Ashokanagar, Bengaluru Central City Corporation, Bengaluru, Bangalore North, Bengaluru Urban, Karnataka, 560025, India",
+    "region": "bengaluru_south"
+  },
+  "Manyata Embassy Business Park, Bangalore": {
+    "lat": 13.0482891,
+    "lng": 77.6211004,
+    "display": "Manyata Tech Park, Kempapura, Bengaluru North City Corporation, Bengaluru, Bangalore East, Bengaluru Urban, Karnataka, India",
+    "region": "bengaluru_north"
+  },
+  "Presidency College, Kempapura, Bangalore": {
+    "lat": 13.0506278,
+    "lng": 77.5980086,
+    "display": "Presidency College, 4th Main Road, Coffee Board Layout, Kempapura, Bengaluru North City Corporation, Bengaluru, Bangalore North, Bengaluru Urban, Karnataka, 560024, India",
+    "region": "bengaluru_north"
+  },
+  "Delhi Public School Bangalore North": {
+    "lat": 13.1174481,
+    "lng": 77.6433117,
+    "display": "Delhi Public School Bangalore North, 2nd Cross Road, Elite Garden, Sathanuru, Bengaluru, Yelahanka taluku, Bengaluru Urban, Karnataka, 562149, India",
+    "region": "bengaluru_north"
+  },
+  "The International School Bangalore, Sarjapur": {
+    "lat": 12.8933721,
+    "lng": 77.7551642,
+    "display": "The International School Bangalore, Varthur - Sarjapur Road, Gunjur, Thigalachowdadenahalli, Heggondahalli, Anekal, Bengaluru Urban, Karnataka, 562125, India",
+    "region": "bengaluru_east"
+  },
+  "Ryan International School, Kundalahalli": {
+    "lat": 12.9647897,
+    "lng": 77.7240558,
+    "display": "Ryan International School, Lane A, Dream Medows, Kundalahalli, Bengaluru East City Corporation, Bengaluru, Bangalore East, Bengaluru Urban, Karnataka, 560037, India",
+    "region": "bengaluru_east"
+  },
+  "Regional Institute of Education, Mysore": {
+    "lat": 12.3104544,
+    "lng": 76.6119985,
+    "display": "Regional Institute of Education(NCERT), SJCE Campus road, Jayalakshmipuram, Mysuru, Mysuru taluk, Mysuru District, Karnataka, 570001, India",
+    "region": "mysuru"
+  },
+  "St. Philomena's College, Mysore": {
+    "lat": 12.3364226,
+    "lng": 76.6567067,
+    "display": "St. Philomena's College, 8th Cross Road, Narasimharaja Mohalla, Mysuru, Mysuru taluk, Mysuru District, Karnataka, 570001, India",
+    "region": "mysuru"
+  },
+  "Dhirubhai Ambani International School, Mumbai": {
+    "lat": 19.0664563,
+    "lng": 72.870852,
+    "display": "Dhirubhai Ambani International School, Avenue 5, G Block, Bandra Kurla Complex, H/E Ward, Mumbai Zone 3, Mumbai, Mumbai Suburban District, Maharashtra, 400024, India",
+    "region": "mumbai_suburban"
+  },
+  "American School of Bombay, Mumbai": {
+    "lat": 19.0677237,
+    "lng": 72.870748,
+    "display": "American School of Bombay, Avenue 3, G Block, Bandra Kurla Complex, H/E Ward, Mumbai Zone 3, Mumbai, Mumbai Suburban District, Maharashtra, 400098, India",
+    "region": "mumbai_suburban"
+  },
+  "St. Stanislaus High School, Bandra": {
+    "lat": 19.0543068,
+    "lng": 72.8297035,
+    "display": "St. Stanislaus High School, Hill Road, Chimbai Village, Khar, H/W Ward, Mumbai Zone 3, Mumbai, Mumbai Suburban District, Maharashtra, 400050, India",
+    "region": "mumbai_suburban"
+  },
+  "Modern School, Barakhamba Road, New Delhi": {
+    "lat": 28.6278313,
+    "lng": 77.2285205,
+    "display": "Modern School, Barakhamba Road, Connaught Place, New Delhi, Delhi, 110001, India",
+    "region": "new_delhi"
+  }
+}

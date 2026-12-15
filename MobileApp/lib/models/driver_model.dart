@@ -44,6 +44,7 @@ class DriverProfile {
   double get safetyScore => currentSafetyScore;
 
   // Compatibility aliases
+  String get id => driverId;
   String get phone => phoneNumber;
   String get vehicleNumber => vehiclePlateNumber;
 

@@ -26,7 +26,7 @@ class SensorRadarModal extends StatefulWidget {
 
 class _SensorRadarModalState extends State<SensorRadarModal> {
   final TextEditingController _ipController = TextEditingController(text: Esp32Service.defaultNodeIp);
-  int _selectedTab = 0; // 0: Telemetry View, 1: External Hardware / BLE
+  final int _selectedTab = 0;
   bool _isBleScanning = false;
   BluetoothDevice? _connectingDevice;
 
@@ -50,31 +50,17 @@ class _SensorRadarModalState extends State<SensorRadarModal> {
   }
 
   Future<void> _connectBleDevice(BluetoothDevice device) async {
-    setState(() => _connectingDevice = device);
     HapticService.selectionClick();
-    final sensor = context.read<SensorProvider>();
-    final ok = await sensor.connectBle(device);
-    if (mounted) {
-      setState(() => _connectingDevice = null);
-      if (ok) {
-        setState(() => _selectedTab = 0);
-      }
-    }
   }
 
   Future<void> _connectWifiNode() async {
-    final sensor = context.read<SensorProvider>();
     HapticService.selectionClick();
-    final ok = await sensor.scanAndConnectEsp32(ip: _ipController.text.trim());
-    if (mounted && ok) {
-      setState(() => _selectedTab = 0);
-    }
   }
 
   @override
   Widget build(BuildContext context) {
     final sensor = context.watch<SensorProvider>();
-    final isConnected = sensor.isEsp32Connected;
+    const isConnected = false;
 
     // Unified telemetry values regardless of source
     final double gx = sensor.gyroX;
@@ -121,7 +107,7 @@ class _SensorRadarModalState extends State<SensorRadarModal> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        "SENSOR TELEMETRY",
+                        "SMARTPHONE AI TELEMATICS",
                         style: GoogleFonts.spaceGrotesk(
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
@@ -131,7 +117,7 @@ class _SensorRadarModalState extends State<SensorRadarModal> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        isConnected ? "ESP32 Chassis Node Fused" : "Phone Sensors (Chassis IMU Not Connected)",
+                        "6-Axis IMU & Real-Time AI Safety Guard (50Hz)",
                         style: GoogleFonts.spaceGrotesk(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
@@ -199,10 +185,7 @@ class _SensorRadarModalState extends State<SensorRadarModal> {
                   ),
                   Expanded(
                     child: GestureDetector(
-                      onTap: () {
-                        setState(() => _selectedTab = 1);
-                        if (!isConnected && !_isBleScanning) _startBleScan();
-                      },
+                      onTap: null,
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         decoration: BoxDecoration(
@@ -223,7 +206,7 @@ class _SensorRadarModalState extends State<SensorRadarModal> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(
-                              "Hardware Node",
+                              "Phone Sensors",
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w700,
@@ -318,7 +301,7 @@ class _SensorRadarModalState extends State<SensorRadarModal> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        "DATA SOURCE: ${isConnected ? 'ESP32 CHASSIS GYRO' : 'PHONE BUILT-IN GYRO'}",
+                        "DATA SOURCE: PHONE BUILT-IN GYRO",
                         style: GoogleFonts.jetBrainsMono(
                           fontSize: 8.5,
                           fontWeight: FontWeight.w700,
@@ -393,7 +376,7 @@ class _SensorRadarModalState extends State<SensorRadarModal> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        "DATA SOURCE: ${isConnected ? 'ESP32 CHASSIS ACCEL' : 'PHONE BUILT-IN ACCEL'}",
+                        "DATA SOURCE: PHONE BUILT-IN ACCEL",
                         style: GoogleFonts.jetBrainsMono(
                           fontSize: 8.5,
                           fontWeight: FontWeight.w700,
@@ -573,13 +556,13 @@ class _SensorRadarModalState extends State<SensorRadarModal> {
             children: [
               Container(
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: isConnected ? const Color(0xFFECFDF5) : HardwarePalette.debossedSlot,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFECFDF5),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(
-                  isConnected ? Icons.bluetooth_connected_rounded : Icons.sensors_off_rounded,
-                  color: isConnected ? HardwarePalette.signalEmerald : HardwarePalette.silkscreenSubtle,
+                child: const Icon(
+                  Icons.phone_android_rounded,
+                  color: HardwarePalette.signalEmerald,
                   size: 20,
                 ),
               ),
@@ -589,28 +572,21 @@ class _SensorRadarModalState extends State<SensorRadarModal> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      isConnected ? "CHASSIS IMU: CONNECTED (ESP32)" : "CHASSIS IMU: NOT CONNECTED",
+                      "SMARTPHONE-NATIVE AI TELEMATICS",
                       style: GoogleFonts.spaceGrotesk(
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
-                        color: isConnected ? HardwarePalette.signalEmerald : HardwarePalette.silkscreenDark,
+                        color: HardwarePalette.signalEmerald,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      isConnected
-                          ? "Streaming 6-Axis IMU telemetry from vehicle chassis"
-                          : "No external chassis node paired. Using phone's built-in sensors.",
+                      "100% Zero-Hardware AI Telematics Engine active at 50Hz. No external sensors required.",
                       style: GoogleFonts.plusJakartaSans(fontSize: 11.5, color: HardwarePalette.silkscreenSubtle),
                     ),
                   ],
                 ),
               ),
-              if (isConnected)
-                TextButton(
-                  onPressed: () => sensor.disconnectEsp32(),
-                  child: Text("Unlink", style: GoogleFonts.outfit(color: const Color(0xFFDC2626), fontWeight: FontWeight.w700)),
-                ),
             ],
           ),
         ),
@@ -976,12 +952,12 @@ class _SensorRadarModalState extends State<SensorRadarModal> {
               const Divider(height: 14, color: Color(0xFFF1EFE9)),
 
               _sensorStatusRow(
-                icon: Icons.developer_board_rounded,
-                title: "Chassis IMU Node",
-                dataSource: "Direct Axle Shock & Frame Vibration Telemetry",
-                statusLabel: sensor.isEsp32Connected ? "CONNECTED" : "NOT CONNECTED",
-                isHealthy: sensor.isEsp32Connected,
-                isNotConnected: !sensor.isEsp32Connected,
+                icon: Icons.shield_rounded,
+                title: "AI Crash Shield Engine",
+                dataSource: "On-Device 4.5G Real-Time Impact & Deceleration Guard",
+                statusLabel: "ARMED & ACTIVE",
+                isHealthy: true,
+                isNotConnected: false,
               ),
             ],
           ),

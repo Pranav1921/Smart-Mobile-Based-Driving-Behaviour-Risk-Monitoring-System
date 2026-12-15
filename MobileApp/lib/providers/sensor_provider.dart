@@ -1,11 +1,9 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
-import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 import '../models/event_model.dart';
 import '../services/sensor_service.dart';
-import '../services/esp32_service.dart';
 import '../services/haptic_service.dart';
 import '../services/voice_service.dart';
 import '../services/socket_service.dart';
@@ -26,18 +24,15 @@ class SensorProvider extends ChangeNotifier {
   SensorDeviceStatus _phoneAccelStatus = SensorDeviceStatus.healthy;
   SensorDeviceStatus _phoneGyroStatus = SensorDeviceStatus.healthy;
   SensorDeviceStatus _gpsStatus = SensorDeviceStatus.healthy;
-  SensorDeviceStatus _esp32HealthStatus = SensorDeviceStatus.notConnected;
-
   DateTime? _lastPhoneAccelTimestamp;
   DateTime? _lastPhoneGyroTimestamp;
   DateTime? _lastGpsTimestamp;
-  DateTime? _lastEsp32Timestamp;
   Timer? _healthWatchdogTimer;
 
-  // Smoothing buffers (Adaptive Exponential Moving Average) for fluid, responsive motion
-  static const double _emaAlpha = 0.35;
-  static const double _deadbandG = 0.06; // 0.06G deadband to eliminate resting/tabletop noise
-  static const double _deadbandGyro = 0.04; // 0.04 rad/s sensitive deadband
+  // Smoothing buffers (Adaptive Exponential Moving Average) for fluid, instantaneous motion
+  static const double _emaAlpha = 0.65;
+  static const double _deadbandG = 0.03; // Ultra-responsive deadband
+  static const double _deadbandGyro = 0.02; // 0.02 rad/s sensitive deadband
 
   // Calibration zero-bias offsets (auto-tared at standstill)
   double _tareAccelX = 0.0;
@@ -53,9 +48,8 @@ class SensorProvider extends ChangeNotifier {
   double _rawPhoneGyroZ = 0.0;
 
   // -------------------------------------------------------------
-  // DUAL SENSOR FUSION TELEMETRY (Phone Sensors + ESP32 Hardware Node)
+  // PHONE SENSOR TELEMETRY
   // -------------------------------------------------------------
-
   // Fused Combined Values (Mapped to Gs and rad/s)
   double _gForceX = 0.0;
   double _gForceY = 0.0;
@@ -77,23 +71,6 @@ class SensorProvider extends ChangeNotifier {
   double _phoneGyroY = 0.0;
   double _phoneGyroZ = 0.0;
 
-  // Discrete ESP32 Hardware Node Telemetry
-  double _esp32GForceX = 0.0;
-  double _esp32GForceY = 0.0;
-  double _esp32GForceZ = 0.0;
-  double _esp32GyroX = 0.0;
-  double _esp32GyroY = 0.0;
-  double _esp32GyroZ = 0.0;
-
-  // ESP32 Hardware Integration State
-  bool _isEsp32Connected = false;
-  bool _isScanningEsp32 = false;
-  Esp32ConnectionType _connectionType = Esp32ConnectionType.none;
-  Esp32DeviceStatus? _esp32Status;
-  Timer? _esp32PollTimer;
-  String _esp32Ip = Esp32Service.defaultNodeIp;
-  int _wifiFailureCount = 0;
-
   // Active Monitoring State (Alerts active only when driver has started shift)
   bool _isMonitoringActive = false;
   bool get isMonitoringActive => _isMonitoringActive;
@@ -106,31 +83,14 @@ class SensorProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Getters - Connection & Status
-  bool get isEsp32Connected => _isEsp32Connected;
-  bool get isScanningEsp32 => _isScanningEsp32;
-  Esp32ConnectionType get connectionType => _connectionType;
-  Esp32DeviceStatus? get esp32Status => _esp32Status;
-  String get esp32Ip => _esp32Ip;
-  bool get isBleConnected => _isEsp32Connected && _connectionType == Esp32ConnectionType.ble;
-  bool get isWifiConnected => _isEsp32Connected && _connectionType == Esp32ConnectionType.wifi;
-  bool get isDualSensorFused => _isEsp32Connected;
-
   // ── SENSOR HEALTH & DEFECT DIAGNOSTICS GETTERS ───────────────────
   SensorDeviceStatus get phoneAccelStatus => _phoneAccelStatus;
   SensorDeviceStatus get phoneGyroStatus => _phoneGyroStatus;
   SensorDeviceStatus get gpsStatus => _gpsStatus;
-  SensorDeviceStatus get esp32HealthStatus => _isEsp32Connected ? _esp32HealthStatus : SensorDeviceStatus.notConnected;
-
-  String get esp32ConnectionLabel => _isEsp32Connected
-      ? (_connectionType == Esp32ConnectionType.ble ? "CONNECTED (BLE)" : "CONNECTED (Wi-Fi)")
-      : "NOT CONNECTED";
-
   bool get hasAnyDefect =>
       _phoneAccelStatus == SensorDeviceStatus.defective ||
       _phoneGyroStatus == SensorDeviceStatus.defective ||
-      _gpsStatus == SensorDeviceStatus.defective ||
-      (_isEsp32Connected && _esp32HealthStatus == SensorDeviceStatus.defective);
+      _gpsStatus == SensorDeviceStatus.defective;
 
   List<String> get defectDescriptions {
     final list = <String>[];
@@ -142,9 +102,6 @@ class SensorProvider extends ChangeNotifier {
     }
     if (_gpsStatus == SensorDeviceStatus.defective) {
       list.add("Phone GPS: Signal lost or location service disabled");
-    }
-    if (_isEsp32Connected && _esp32HealthStatus == SensorDeviceStatus.defective) {
-      list.add("Chassis IMU Node: Wireless link lost / telemetry frozen");
     }
     return list;
   }
@@ -194,15 +151,6 @@ class SensorProvider extends ChangeNotifier {
   double get phoneGyroZ => _phoneGyroZ;
   double get phoneGyroDegZ => _phoneGyroZ * (180.0 / pi);
 
-  // Getters - ESP32-specific
-  double get esp32GForceX => _esp32GForceX;
-  double get esp32GForceY => _esp32GForceY;
-  double get esp32GForceZ => _esp32GForceZ;
-  double get esp32GyroX => _esp32GyroX;
-  double get esp32GyroY => _esp32GyroY;
-  double get esp32GyroZ => _esp32GyroZ;
-  double get esp32GyroDegZ => _esp32GyroZ * (180.0 / pi);
-
   // Active Alert System
   SafetyEvent? _currentAlert;
   SafetyEvent? get currentAlert => _currentAlert;
@@ -221,6 +169,7 @@ class SensorProvider extends ChangeNotifier {
   // Crash & Road Hazard notification callbacks to TripProvider & Live Map
   void Function(String reason, double gForce, double speedBefore)? onCrashDetected;
   void Function(String type, double zForce, double lat, double lng, String roadName)? onRoadHazardDetected;
+  void Function(String type, double hit, String tip)? onSafetyEvent;
   final List<double> _recentZAxisReadings = [];
 
   StreamSubscription<UserAccelerometerEvent>? _sensorSub;
@@ -307,11 +256,9 @@ class SensorProvider extends ChangeNotifier {
   double calculateEventConfidence({
     required double sensorDecel,
     required double speedKph,
-    required bool isEsp32Fused,
     required double durationSec,
   }) {
     double confidence = 0.50; // Base heuristic
-    if (isEsp32Fused) confidence += 0.25; // Rigid chassis sensor confirmation
     if (speedKph >= 25.0) confidence += 0.15; // Realistic driving velocity
     if (durationSec >= 0.35) confidence += 0.10; // Sustained braking duration
     return confidence > 1.0 ? 1.0 : confidence;
@@ -379,24 +326,6 @@ class SensorProvider extends ChangeNotifier {
         }
       }
 
-      // Check ESP32 if connected
-      if (_isEsp32Connected) {
-        if (_lastEsp32Timestamp != null && now.difference(_lastEsp32Timestamp!).inSeconds > 5) {
-          if (_esp32HealthStatus != SensorDeviceStatus.defective) {
-            _esp32HealthStatus = SensorDeviceStatus.defective;
-            changed = true;
-          }
-        } else if (_esp32HealthStatus != SensorDeviceStatus.healthy) {
-          _esp32HealthStatus = SensorDeviceStatus.healthy;
-          changed = true;
-        }
-      } else {
-        if (_esp32HealthStatus != SensorDeviceStatus.notConnected) {
-          _esp32HealthStatus = SensorDeviceStatus.notConnected;
-          changed = true;
-        }
-      }
-
       if (changed) {
         notifyListeners();
       }
@@ -412,54 +341,25 @@ class SensorProvider extends ChangeNotifier {
 
   void _throttledNotify() {
     final now = DateTime.now();
-    if (now.difference(_lastNotifyTime).inMilliseconds >= 120) { // ~8.3Hz smooth UI updates
+    if (now.difference(_lastNotifyTime).inMilliseconds >= 30) { // ~33Hz fluid real-time UI updates
       _lastNotifyTime = now;
       notifyListeners();
     }
   }
 
   // -------------------------------------------------------------
-  // DUAL SENSOR FUSION ENGINE
+  // PHONE SENSOR FUSION ENGINE
   // -------------------------------------------------------------
   void _fuseSensorData() {
-    if (_isEsp32Connected) {
-      // Complementary fusion filter: 60% ESP32 chassis IMU + 40% Phone IMU
-      _gForceX = (0.60 * _esp32GForceX) + (0.40 * _phoneGForceX);
-      _gForceY = (0.60 * _esp32GForceY) + (0.40 * _phoneGForceY);
-      _gForceZ = (0.60 * _esp32GForceZ) + (0.40 * _phoneGForceZ);
+    _gForceX = _phoneGForceX;
+    _gForceY = _phoneGForceY;
+    _gForceZ = _phoneGForceZ;
+    _gyroX = _phoneGyroX;
+    _gyroY = _phoneGyroY;
+    _gyroZ = _phoneGyroZ;
 
-      _gyroX = (0.60 * _esp32GyroX) + (0.40 * _phoneGyroX);
-      _gyroY = (0.60 * _esp32GyroY) + (0.40 * _phoneGyroY);
-      _gyroZ = (0.60 * _esp32GyroZ) + (0.40 * _phoneGyroZ);
-
-      // ESP32 dynamic vibration rate in Gs (remove 1G gravity vector)
-      final esp32TotalG = sqrt(_esp32GForceX * _esp32GForceX + _esp32GForceY * _esp32GForceY + _esp32GForceZ * _esp32GForceZ);
-      final esp32DynG = (esp32TotalG - 1.0).abs();
-
-      final phoneDynG = sqrt(_phoneGForceX * _phoneGForceX + _phoneGForceY * _phoneGForceY + _phoneGForceZ * _phoneGForceZ);
-
-      final double combinedDynG = (0.60 * esp32DynG) + (0.40 * phoneDynG);
-      _vibrationRate = combinedDynG < 0.25 ? 0.0 : combinedDynG;
-    } else {
-      // External ESP32 NOT connected: ensure chassis values remain strictly 0.0
-      _esp32GForceX = 0.0;
-      _esp32GForceY = 0.0;
-      _esp32GForceZ = 0.0;
-      _esp32GyroX = 0.0;
-      _esp32GyroY = 0.0;
-      _esp32GyroZ = 0.0;
-
-      // Pure Phone Sensor Data: UserAccelerometerEvent is already linear acceleration (0G at rest)
-      _gForceX = _phoneGForceX;
-      _gForceY = _phoneGForceY;
-      _gForceZ = _phoneGForceZ;
-      _gyroX = _phoneGyroX;
-      _gyroY = _phoneGyroY;
-      _gyroZ = _phoneGyroZ;
-
-      final phoneDynG = sqrt(_phoneGForceX * _phoneGForceX + _phoneGForceY * _phoneGForceY + _phoneGForceZ * _phoneGForceZ);
-      _vibrationRate = phoneDynG < 0.25 ? 0.0 : phoneDynG;
-    }
+    final phoneDynG = sqrt(_phoneGForceX * _phoneGForceX + _phoneGForceY * _phoneGForceY + _phoneGForceZ * _phoneGForceZ);
+    _vibrationRate = phoneDynG < 0.25 ? 0.0 : phoneDynG;
 
     pushEvidenceFrame(_gForceX, _gForceY, _gForceZ, _gyroX, _gyroY, _gyroZ);
     if (_dataCollectionMode) {
@@ -470,249 +370,7 @@ class SensorProvider extends ChangeNotifier {
   }
 
   // -------------------------------------------------------------
-  // ESP32 BLUETOOTH LOW ENERGY (BLE) METHODS
   // -------------------------------------------------------------
-  Future<bool> connectBle(BluetoothDevice device) async {
-    _isScanningEsp32 = true;
-    notifyListeners();
-
-    try {
-      if (_connectionType == Esp32ConnectionType.wifi) {
-        _esp32PollTimer?.cancel();
-      }
-
-      final success = await Esp32Service.connectBle(
-        device: device,
-        onTelemetry: (status) {
-          _handleIncomingTelemetry(status);
-        },
-        onDisconnected: () {
-          _isEsp32Connected = false;
-          _connectionType = Esp32ConnectionType.none;
-          _esp32Status = null;
-          _esp32HealthStatus = SensorDeviceStatus.notConnected;
-          _esp32GForceX = 0;
-          _esp32GForceY = 0;
-          _esp32GForceZ = 0;
-          _esp32GyroX = 0;
-          _esp32GyroY = 0;
-          _esp32GyroZ = 0;
-          HapticService.lightImpact();
-          _fuseSensorData();
-          notifyListeners();
-        },
-      );
-
-      _isScanningEsp32 = false;
-
-      if (success) {
-        _isEsp32Connected = true;
-        _connectionType = Esp32ConnectionType.ble;
-        _esp32HealthStatus = SensorDeviceStatus.healthy;
-        _lastEsp32Timestamp = DateTime.now();
-        _esp32Status = Esp32DeviceStatus(
-          isConnected: true,
-          isBle: true,
-          deviceId: device.platformName.isNotEmpty ? device.platformName : "SmartDrive-BLE",
-          sensorConnected: true,
-        );
-        HapticService.success();
-        notifyListeners();
-        return true;
-      } else {
-        _isEsp32Connected = false;
-        _connectionType = Esp32ConnectionType.none;
-        _esp32Status = null;
-        _esp32HealthStatus = SensorDeviceStatus.notConnected;
-        _esp32GForceX = 0;
-        _esp32GForceY = 0;
-        _esp32GForceZ = 0;
-        _esp32GyroX = 0;
-        _esp32GyroY = 0;
-        _esp32GyroZ = 0;
-        HapticService.error();
-        notifyListeners();
-        return false;
-      }
-    } catch (_) {
-      _isScanningEsp32 = false;
-      _isEsp32Connected = false;
-      _connectionType = Esp32ConnectionType.none;
-      _esp32Status = null;
-      HapticService.error();
-      notifyListeners();
-      return false;
-    }
-  }
-
-  // -------------------------------------------------------------
-  // ESP32 WI-FI SENSOR FUSION METHODS (Resilient Polling)
-  // -------------------------------------------------------------
-  Future<bool> scanAndConnectEsp32({String ip = Esp32Service.defaultNodeIp}) async {
-    _isScanningEsp32 = true;
-    _esp32Ip = ip;
-    notifyListeners();
-
-    try {
-      if (_connectionType == Esp32ConnectionType.ble) {
-        await Esp32Service.disconnectBle();
-      }
-
-      final discoveredIp = await Esp32Service.autoDiscoverEsp32(initialIp: ip);
-      _isScanningEsp32 = false;
-
-      if (discoveredIp != null) {
-        _esp32Ip = discoveredIp;
-        final status = await Esp32Service.probeNode(ip: discoveredIp);
-        if (status.isConnected) {
-          _isEsp32Connected = true;
-          _connectionType = Esp32ConnectionType.wifi;
-          _esp32Status = status;
-          _wifiFailureCount = 0;
-          _startEsp32WifiPolling();
-          HapticService.success();
-          notifyListeners();
-          return true;
-        }
-      }
-
-      _isEsp32Connected = false;
-      _connectionType = Esp32ConnectionType.none;
-      _esp32Status = null;
-      HapticService.error();
-      notifyListeners();
-      return false;
-    } catch (_) {
-      _isScanningEsp32 = false;
-      _isEsp32Connected = false;
-      _connectionType = Esp32ConnectionType.none;
-      _esp32Status = null;
-      HapticService.error();
-      notifyListeners();
-      return false;
-    }
-  }
-
-  Future<void> disconnectEsp32() async {
-    _esp32PollTimer?.cancel();
-    _esp32PollTimer = null;
-    if (_connectionType == Esp32ConnectionType.ble) {
-      await Esp32Service.disconnectBle();
-    }
-    _isEsp32Connected = false;
-    _connectionType = Esp32ConnectionType.none;
-    _esp32Status = null;
-    _esp32HealthStatus = SensorDeviceStatus.notConnected;
-    _wifiFailureCount = 0;
-    _esp32GForceX = 0;
-    _esp32GForceY = 0;
-    _esp32GForceZ = 0;
-    _esp32GyroX = 0;
-    _esp32GyroY = 0;
-    _esp32GyroZ = 0;
-    HapticService.lightImpact();
-    _fuseSensorData();
-    notifyListeners();
-  }
-
-  bool _isPollingEsp32 = false;
-
-  void _startEsp32WifiPolling() {
-    _esp32PollTimer?.cancel();
-    _wifiFailureCount = 0;
-
-    _esp32PollTimer = Timer.periodic(const Duration(milliseconds: 200), (timer) async {
-      if (!_isEsp32Connected || _connectionType != Esp32ConnectionType.wifi) {
-        timer.cancel();
-        return;
-      }
-
-      if (_isPollingEsp32) return;
-      _isPollingEsp32 = true;
-
-      try {
-        final status = await Esp32Service.probeNode(ip: _esp32Ip);
-        if (status.isConnected) {
-          _wifiFailureCount = 0;
-          _handleIncomingTelemetry(status);
-        } else {
-          _wifiFailureCount++;
-          if (_wifiFailureCount >= 5) {
-            _isEsp32Connected = false;
-            _connectionType = Esp32ConnectionType.none;
-            _esp32Status = null;
-            _esp32HealthStatus = SensorDeviceStatus.notConnected;
-            timer.cancel();
-            _fuseSensorData();
-            notifyListeners();
-          }
-        }
-      } catch (_) {
-        _wifiFailureCount++;
-        if (_wifiFailureCount >= 5) {
-          _isEsp32Connected = false;
-          _connectionType = Esp32ConnectionType.none;
-          _esp32Status = null;
-          _esp32HealthStatus = SensorDeviceStatus.notConnected;
-          timer.cancel();
-          _fuseSensorData();
-          notifyListeners();
-        }
-      } finally {
-        _isPollingEsp32 = false;
-      }
-    });
-  }
-
-  void _handleIncomingTelemetry(Esp32DeviceStatus status) {
-    _lastEsp32Timestamp = DateTime.now();
-    _esp32Status = status;
-    if (_esp32HealthStatus != SensorDeviceStatus.healthy) {
-      _esp32HealthStatus = SensorDeviceStatus.healthy;
-    }
-
-    _esp32GForceX = _deadband(status.ax / 9.80665, _deadbandG);
-    _esp32GForceY = _deadband(status.ay / 9.80665, _deadbandG);
-    _esp32GForceZ = _deadband(status.az / 9.80665, _deadbandG);
-    _esp32GyroX = _deadband(status.gx, _deadbandGyro);
-    _esp32GyroY = _deadband(status.gy, _deadbandGyro);
-    _esp32GyroZ = _deadband(status.gz, _deadbandGyro);
-
-    // Run real-time detection on incoming ESP32 gyroscope and accelerometer data (only if driver started shift)
-    if (_isMonitoringActive || _simulationMode) {
-      _analyzeGyroscopeData(GyroscopeEvent(status.gx, status.gy, status.gz, DateTime.now()));
-      _analyzeAccelerometerData(UserAccelerometerEvent(status.ax, status.ay, status.az, DateTime.now()));
-    }
-
-    // High-G collision shockwave reported by ESP32 node
-    // CRITICAL: NEVER trigger false crashes when stationary or crawling (< 15 km/h)
-    // A stationary vehicle requires severe high-impact force (>= 7.0 G) to be classified as a crash.
-    final now = DateTime.now();
-    final bool isCooldownActive = now.difference(_lastAlertTime).inMilliseconds < 4500;
-
-    if ((_isMonitoringActive || _simulationMode) && !isCooldownActive) {
-      final double totalG = sqrt(status.ax * status.ax + status.ay * status.ay + status.az * status.az) / 9.80665;
-      final double effectiveG = status.gMagnitude > 1.0 ? status.gMagnitude : totalG;
-      final double speedBefore = _rawSpeed;
-      final bool isDrivingFast = speedBefore >= 15.0;
-
-      // 1. Driving Collision: speed >= 15 km/h and high impact (>= 4.5 G)
-      if (isDrivingFast && ((status.impactDetected && effectiveG >= 4.0) || effectiveG >= thresholdCrashG)) {
-        final String reason = "Chassis Collision Impact (${effectiveG.toStringAsFixed(1)} G at ${speedBefore.toInt()} km/h)";
-        triggerEvent("Crash / Severe Impact", effectiveG, "Emergency impact detected by chassis node! Verify vehicle safety.");
-        onCrashDetected?.call(reason, effectiveG, speedBefore);
-      } 
-      // 2. Severe Stationary Collision: parked/stopped vehicle violently hit (requires >= 7.0 G)
-      else if (!isDrivingFast && effectiveG >= thresholdStationaryCrashG && status.impactDetected) {
-        final String reason = "Severe Stationary Collision Impact (${effectiveG.toStringAsFixed(1)} G)";
-        triggerEvent("Crash / Severe Impact", effectiveG, "Stationary high-force impact detected! Verify vehicle safety.");
-        onCrashDetected?.call(reason, effectiveG, speedBefore);
-      }
-    }
-
-    _fuseSensorData();
-  }
-
   double _deadband(double val, double threshold) {
     if (val.abs() < threshold) return 0.0;
     return val;
@@ -747,9 +405,9 @@ class SensorProvider extends ChangeNotifier {
             _stillSampleCount = 0;
           }
 
-          // Adaptive low-pass filter (high alpha on real spikes, smooth alpha on jitter)
+          // Fast-tracking filter: Instantaneous response when moving, smooth when still
           final double deltaMag = ((rawGX - _rawPhoneAccelX).abs() + (rawGY - _rawPhoneAccelY).abs() + (rawGZ - _rawPhoneAccelZ).abs());
-          final double alpha = deltaMag > 0.5 ? 0.65 : 0.22;
+          final double alpha = deltaMag > 0.08 ? 0.88 : 0.50;
 
           _rawPhoneAccelX = (alpha * rawGX) + ((1.0 - alpha) * _rawPhoneAccelX);
           _rawPhoneAccelY = (alpha * rawGY) + ((1.0 - alpha) * _rawPhoneAccelY);
@@ -831,7 +489,6 @@ class SensorProvider extends ChangeNotifier {
     _sensorSub?.cancel();
     _gyroSub?.cancel();
     _magSub?.cancel();
-    _esp32PollTimer?.cancel();
   }
 
   void updateSpeed(double speedKph) {
@@ -846,13 +503,13 @@ class SensorProvider extends ChangeNotifier {
     final now = DateTime.now();
 
     // Linear motion acceleration checks
-    final double ax = _isEsp32Connected ? (_esp32GForceX * 9.80665) : event.x;
-    final double ay = _isEsp32Connected ? (_esp32GForceY * 9.80665) : event.y;
-    final double az = _isEsp32Connected ? (_esp32GForceZ * 9.80665) : event.z;
+    final double ax = event.x;
+    final double ay = event.y;
+    final double az = event.z;
 
     final double currentTotalForce = sqrt(ax * ax + ay * ay + az * az);
     final double rawGForce = currentTotalForce / 9.80665;
-    final double dynamicGForce = _isEsp32Connected ? (rawGForce - 1.0).abs() : rawGForce;
+    final double dynamicGForce = rawGForce;
 
     // ── HIGH-G IMPACT & CRASH DETECTION ──────────────────────────────────
     if (dynamicGForce >= thresholdCrashG) {
@@ -924,7 +581,6 @@ class SensorProvider extends ChangeNotifier {
       final double confidence = calculateEventConfidence(
         sensorDecel: ay.abs(),
         speedKph: _rawSpeed,
-        isEsp32Fused: _isEsp32Connected,
         durationSec: 0.5,
       );
       triggerEvent(
@@ -966,7 +622,7 @@ class SensorProvider extends ChangeNotifier {
 
     if (now.difference(_lastAlertTime).inMilliseconds < 15000) return;
 
-    final double gz = _isEsp32Connected ? _esp32GyroZ : event.z;
+    final double gz = event.z;
 
     // Phone Pick-up / Unmount Distraction Detection:
     if ((_rawSpeed >= 20.0 || _simulationMode) && (event.x.abs() > 2.8 || event.y.abs() > 2.8) && gz.abs() < 1.0) {
@@ -1022,20 +678,13 @@ class SensorProvider extends ChangeNotifier {
     VoiceService.speak("Caution: $type detected.");
     NotificationService.showSafetyAlert("DRIVER SAFETY ALERT", "$type: $aiTip");
 
-    // 2. Dispatch Alert to ADMIN (Real-time WebSocket event)
-    try {
-      SocketService.emitRuleViolation({
-        'ruleType': type,
-        'ruleTitle': type,
-        'severity': alert.severity.toUpperCase(),
-        'value': forceValue,
-        'aiTip': aiTip,
-        'description': "$type detected ($forceValue G): $aiTip",
-        'latitude': _currentLat ?? 0.0,
-        'longitude': _currentLng ?? 0.0,
-        'timestamp': now.toIso8601String(),
-      });
-    } catch (_) {}
+    // Notify TripProvider to deduct points and update safety score
+    final double penaltyScore = type.contains("Braking")
+      ? 2.5
+      : (type.contains("Swerve") ? 2.0 : (type.contains("Phone") ? 3.0 : 1.5));
+    onSafetyEvent?.call(type, penaltyScore, aiTip);
+
+    // 2. Dispatch Synchronized High-Frequency Evidence Window to Backend
 
     // 3. Dispatch Synchronized High-Frequency Evidence Window to Backend
     try {
@@ -1099,7 +748,6 @@ class SensorProvider extends ChangeNotifier {
     _sensorSub?.cancel();
     _gyroSub?.cancel();
     _magSub?.cancel();
-    _esp32PollTimer?.cancel();
     super.dispose();
   }
 }

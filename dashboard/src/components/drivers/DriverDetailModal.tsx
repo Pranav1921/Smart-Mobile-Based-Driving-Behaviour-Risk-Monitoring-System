@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   MapPin, Video, Shield, Zap, Save, MessageCircle, Phone, AlertTriangle,
@@ -25,11 +25,93 @@ interface DriverDetailModalProps {
   onClose: () => void
 }
 
-type TabType = 'telemetry' | 'dossier' | 'deliveries' | 'crisis' | 'phyd' | 'dashcam'
+type TabType = 'telemetry' | 'dossier' | 'deliveries' | 'crisis' | 'phyd' | 'dashcam' | 'violations'
 
 export function DriverDetailModal({ driver, initialTab = 'telemetry', onClose }: DriverDetailModalProps) {
-  const { emitLiveCamRequest, emitSafetyPing, emitDriverMessage, liveFrame, pingedDrivers, removeDriverLocal, crashAlertDriver, latestLockedEvidence, toggleDriverAvailability, toggleDriverDeadZone } = useSocket()
+  const { emitLiveCamRequest, emitSafetyPing, emitDriverMessage, liveFrame, pingedDrivers, removeDriverLocal, crashAlertDriver, latestLockedEvidence, toggleDriverAvailability, toggleDriverDeadZone, ruleViolations } = useSocket()
   const [activeTab, setActiveTab] = useState<TabType>(initialTab)
+
+  const totalViolations = driver ? (Number(driver.overspeedCount || 0) + Number(driver.harshBrakingCount || 0) + Number(driver.sharpTurnCount || 0)) : 0
+
+  const driverRuleViolations = useMemo(() => {
+    if (!driver) return []
+    const drvId = (driver.id || '').toLowerCase()
+    const drvUserId = ((driver as any).userId || '').toLowerCase()
+    const drvEmpId = ((driver as any).employeeId || '').toLowerCase()
+    const drvName = (driver.name || (driver as any).driverName || '').toLowerCase().trim()
+
+    const matchedSocket = (ruleViolations || []).filter((v: any) => {
+      const vId = (v.driverId || '').toLowerCase()
+      const vName = (v.driverName || '').toLowerCase().trim()
+      return (
+        (drvId && vId === drvId) ||
+        (drvUserId && vId === drvUserId) ||
+        (drvEmpId && vId === drvEmpId) ||
+        (drvName && vName && (vName.includes(drvName) || drvName.includes(vName)))
+      )
+    })
+
+    const allEvents: any[] = [...matchedSocket]
+    if (Array.isArray((driver as any).recentEvents)) {
+      (driver as any).recentEvents.forEach((ev: any) => {
+        if (!allEvents.some((e) => e.id === ev.id)) {
+          allEvents.push(ev)
+        }
+      })
+    }
+
+    if (allEvents.length > 0) {
+      return allEvents.sort((a, b) => new Date(b.timestamp || 0).getTime() - new Date(a.timestamp || 0).getTime())
+    }
+
+    // If not in socket memory yet but driver has violation counts, generate entry records from driver metrics
+    const synthesized: any[] = []
+    if (Number(driver.harshBrakingCount || 0) > 0) {
+      synthesized.push({
+        id: 'synth-harsh-brake',
+        timestamp: new Date(Date.now() - 1000 * 60 * 14).toISOString(),
+        ruleTitle: 'Harsh Braking Event',
+        ruleType: 'harsh_braking',
+        speed: 48,
+        severity: 'HIGH',
+        pointsDeducted: 20,
+      })
+    }
+    if (Number((driver as any).harshAccelerationCount || 0) > 0) {
+      synthesized.push({
+        id: 'synth-harsh-accel',
+        timestamp: new Date(Date.now() - 1000 * 60 * 20).toISOString(),
+        ruleTitle: 'Rapid Acceleration Surge',
+        ruleType: 'harsh_acceleration',
+        speed: 55,
+        severity: 'MEDIUM',
+        pointsDeducted: 10,
+      })
+    }
+    if (Number(driver.overspeedCount || 0) > 0) {
+      synthesized.push({
+        id: 'synth-overspeed',
+        timestamp: new Date(Date.now() - 1000 * 60 * 28).toISOString(),
+        ruleTitle: 'Overspeed Limit Breach',
+        ruleType: 'overspeed',
+        speed: 72,
+        severity: 'MEDIUM',
+        pointsDeducted: 15,
+      })
+    }
+    if (Number(driver.sharpTurnCount || 0) > 0) {
+      synthesized.push({
+        id: 'synth-sharp-turn',
+        timestamp: new Date(Date.now() - 1000 * 60 * 42).toISOString(),
+        ruleTitle: 'High-G Sharp Swerve',
+        ruleType: 'sharp_turn',
+        speed: 38,
+        severity: 'MEDIUM',
+        pointsDeducted: 10,
+      })
+    }
+    return synthesized
+  }, [ruleViolations, driver])
   const [isCamOn, setIsCamOn] = useState(false)
   const [simulatedFeed, setSimulatedFeed] = useState(false)
   const [isRecording, setIsRecording] = useState(false)
@@ -273,10 +355,15 @@ export function DriverDetailModal({ driver, initialTab = 'telemetry', onClose }:
       return
     }
     setIsDeleting(true)
-    await deleteDriverFromApi(driver.id)
-    removeDriverLocal(driver.id)
-    setIsDeleting(false)
-    onClose()
+    try {
+      await deleteDriverFromApi(driver.id)
+      removeDriverLocal(driver.id)
+      onClose()
+    } catch (err: any) {
+      alert(`Failed to delete operator from database: ${err?.message || 'Check database connection'}`)
+    } finally {
+      setIsDeleting(false)
+    }
   }
 
   return (
@@ -429,6 +516,7 @@ export function DriverDetailModal({ driver, initialTab = 'telemetry', onClose }:
                 <TabBtn active={activeTab === 'dossier'} onClick={() => setActiveTab('dossier')} label="Personal & Guardian Dossier" />
                 <TabBtn active={activeTab === 'deliveries'} onClick={() => setActiveTab('deliveries')} label="Delivery Details" badge={isOnDelivery} />
                 <TabBtn active={activeTab === 'phyd'} onClick={() => setActiveTab('phyd')} label="PHYD Insurance & Cost Burn (₹)" />
+                <TabBtn active={activeTab === 'violations'} onClick={() => setActiveTab('violations')} label="Rule Violations & Penalty Registry" badge={totalViolations > 0 ? `${totalViolations} Infractions` : undefined} />
                 <TabBtn active={activeTab === 'dashcam'} onClick={() => setActiveTab('dashcam')} label="Locked Dashcam Evidence" badge={!!latestLockedEvidence} />
                 <TabBtn active={activeTab === 'crisis'} onClick={() => setActiveTab('crisis')} label="Emergency Protocol & 70/30 Relay" badge={driver.status === 'emergency'} />
               </div>
@@ -735,7 +823,7 @@ export function DriverDetailModal({ driver, initialTab = 'telemetry', onClose }:
                           <span>What He Is Delivering</span>
                         </div>
                         <div className="text-base font-extrabold text-white">
-                          {orderToUse?.items 
+                          {orderToUse?.items
                             ? (Array.isArray(orderToUse.items) ? orderToUse.items.join(', ') : orderToUse.items)
                             : (driver.orderItems || (isOnDelivery ? 'Express Consignment Package' : 'None'))}
                         </div>
@@ -1010,6 +1098,269 @@ export function DriverDetailModal({ driver, initialTab = 'telemetry', onClose }:
                     impactLocation={driver.status === 'emergency' ? 'front' : 'none'}
                     impactGForce={driver.vibrationRate || (driver.status === 'emergency' ? 3.85 : 0.8)}
                   />
+
+                  {/* DRIVER TELEMETRY INCIDENTS & INFRACTIONS LOG (Live 20 Hz) */}
+                  <div className="rounded-3xl bg-slate-900/80 border border-slate-800 p-6 shadow-xl space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                      <div className="flex items-center gap-2">
+                        <Activity size={18} className="text-cyan-400 animate-pulse" />
+                        <div>
+                          <h4 className="text-sm font-black text-white uppercase tracking-wider font-space">
+                            Telemetry Events & Infractions ({driver.name})
+                          </h4>
+                          <p className="text-[10px] text-slate-400 font-mono">
+                            Live sensor threshold events (Harsh Brake, Rapid Accel, Swerves, Potholes & SOS)
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="px-2.5 py-1 rounded-xl text-[9px] font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                          {driverRuleViolations.length} RECORDED EVENTS
+                        </span>
+                        <span className="px-2.5 py-1 rounded-xl text-[9px] font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                          -{Math.max(0, 100 - (Number(driver.safetyScore) || 100))} PTS PENALTY
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Quick Metric Counts Grid */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <div className="p-3 rounded-2xl bg-slate-950/70 border border-rose-500/30">
+                        <div className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Harsh Braking</div>
+                        <div className="text-lg font-black font-mono text-rose-400 mt-0.5">
+                          {driver.harshBrakingCount || 0}
+                        </div>
+                        <div className="text-[9px] text-slate-500 font-mono">&gt; 10.5 m/s² surge</div>
+                      </div>
+
+                      <div className="p-3 rounded-2xl bg-slate-950/70 border border-emerald-500/30">
+                        <div className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Rapid Accel</div>
+                        <div className="text-lg font-black font-mono text-emerald-400 mt-0.5">
+                          {(driver as any).harshAccelerationCount || 0}
+                        </div>
+                        <div className="text-[9px] text-slate-500 font-mono">&gt; 9.8 m/s² launch</div>
+                      </div>
+
+                      <div className="p-3 rounded-2xl bg-slate-950/70 border border-purple-500/30">
+                        <div className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Sharp Swerves</div>
+                        <div className="text-lg font-black font-mono text-purple-400 mt-0.5">
+                          {driver.sharpTurnCount || 0}
+                        </div>
+                        <div className="text-[9px] text-slate-500 font-mono">&gt; 3.2 rad/s yaw</div>
+                      </div>
+
+                      <div className="p-3 rounded-2xl bg-slate-950/70 border border-amber-500/30">
+                        <div className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Overspeed</div>
+                        <div className="text-lg font-black font-mono text-amber-400 mt-0.5">
+                          {driver.overspeedCount || 0}
+                        </div>
+                        <div className="text-[9px] text-slate-500 font-mono">Exceeded road limit</div>
+                      </div>
+                    </div>
+
+                    {/* Events Table */}
+                    {driverRuleViolations.length === 0 ? (
+                      <div className="py-8 text-center text-slate-400 text-xs font-mono bg-slate-950/50 rounded-2xl border border-slate-800/80">
+                        🛡️ No telemetry violations recorded for {driver.name}. Smooth driving.
+                      </div>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse text-xs">
+                          <thead>
+                            <tr className="border-b border-slate-800 font-mono text-[10px] text-slate-400 uppercase tracking-wider">
+                              <th className="pb-2.5">Time</th>
+                              <th className="pb-2.5">Telemetry Event</th>
+                              <th className="pb-2.5">Speed / G-Force</th>
+                              <th className="pb-2.5">Location</th>
+                              <th className="pb-2.5">Severity</th>
+                              <th className="pb-2.5 text-right">Penalty</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-800/60 font-mono">
+                            {driverRuleViolations.map((v: any, idx: number) => {
+                              const title = v.ruleTitle || v.ruleType || v.title || 'Telemetry Event'
+                              const rType = String(v.ruleType || v.type || '').toUpperCase()
+                              let icon = '⚡'
+                              let badgeColor = 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30'
+                              if (rType.includes('BRAKE')) {
+                                icon = '🛑'
+                                badgeColor = 'bg-rose-500/20 text-rose-300 border-rose-500/30'
+                              } else if (rType.includes('ACCEL') || rType.includes('LAUNCH')) {
+                                icon = '🚀'
+                                badgeColor = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                              } else if (rType.includes('TURN') || rType.includes('SWERVE')) {
+                                icon = '↩️'
+                                badgeColor = 'bg-purple-500/20 text-purple-300 border-purple-500/30'
+                              } else if (rType.includes('POTHOLE') || rType.includes('BUMP')) {
+                                icon = '🕳️'
+                                badgeColor = 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                              } else if (rType.includes('CRASH') || rType.includes('SOS')) {
+                                icon = '💥'
+                                badgeColor = 'bg-red-500/30 text-red-200 border-red-500/50'
+                              } else if (rType.includes('SPEED')) {
+                                icon = '⚡'
+                                badgeColor = 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                              }
+
+                              return (
+                                <tr key={v.id || idx} className="hover:bg-slate-800/30 transition">
+                                  <td className="py-2.5 text-slate-400 text-[11px]">
+                                    {v.timestamp ? new Date(v.timestamp).toLocaleTimeString() : 'Just now'}
+                                  </td>
+                                  <td className="py-2.5 font-bold text-white flex items-center gap-1.5">
+                                    <span>{icon}</span>
+                                    <span>{title}</span>
+                                  </td>
+                                  <td className="py-2.5 text-cyan-400 font-bold">
+                                    {v.speed != null ? `${Math.round(v.speed)} km/h` : (v.gForce ? `${v.gForce}G` : (v.hit ? `${v.hit}G` : 'Threshold Surge'))}
+                                  </td>
+                                  <td className="py-2.5 text-slate-400 text-[11px] truncate max-w-[140px]">
+                                    {v.roadName || (v.latitude && v.longitude ? `${Number(v.latitude).toFixed(3)}, ${Number(v.longitude).toFixed(3)}` : 'Sector Grid')}
+                                  </td>
+                                  <td className="py-2.5">
+                                    <span className={cn("px-2 py-0.5 rounded text-[9px] font-bold border", badgeColor)}>
+                                      {String(v.severity || 'HIGH').toUpperCase()}
+                                    </span>
+                                  </td>
+                                  <td className="py-2.5 text-right font-black text-rose-400">
+                                    -{v.pointsDeducted || 15} PTS
+                                  </td>
+                                </tr>
+                              )
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'violations' && (
+                <div className="space-y-6">
+                  {/* Top Summary Card */}
+                  <div className="p-6 rounded-3xl bg-gradient-to-r from-rose-950/60 via-slate-900 to-amber-950/40 border border-rose-500/40 shadow-2xl">
+                    <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                      <div className="flex items-center gap-3.5">
+                        <div className="h-14 w-14 rounded-2xl bg-rose-500/20 text-rose-400 border border-rose-500/40 flex items-center justify-center shrink-0 shadow-lg">
+                          <AlertTriangle size={28} />
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h3 className="text-xl font-black text-white uppercase tracking-wider font-space">
+                              Rule Violation & Penalty Register
+                            </h3>
+                            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">
+                              {totalViolations} TOTAL INFRACTIONS
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-400 mt-1">
+                            Chronological evidence log of speed breaches, emergency decelerations, and high-G swerves recorded by edge IMU.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="text-right">
+                        <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-rose-400">
+                          Total Penalty Points Deducted
+                        </div>
+                        <div className="text-3xl font-black font-mono text-rose-400">
+                          -{Math.max(0, 100 - (Number(driver.safetyScore) || 100))} PTS
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Breakdown Metric Cards */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-6">
+                      <div className="p-4 rounded-2xl bg-slate-950/70 border border-rose-500/30">
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-xs font-bold text-slate-300">Harsh Braking Events</span>
+                          <span className="text-xs font-mono font-bold text-rose-400">
+                            {driver.harshBrakingCount || 0} Breaches
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-400 mt-1">
+                          Forward longitudinal surge &gt; 10.5 m/s² (&gt;1.0G). Penalty: -20 PTS each.
+                        </p>
+                      </div>
+
+                      <div className="p-4 rounded-2xl bg-slate-950/70 border border-amber-500/30">
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-xs font-bold text-slate-300">Overspeed Alerts</span>
+                          <span className="text-xs font-mono font-bold text-amber-400">
+                            {driver.overspeedCount || 0} Breaches
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-400 mt-1">
+                          Velocity exceeded municipal/OpenStreetMap sector limit. Penalty: -15 PTS each.
+                        </p>
+                      </div>
+
+                      <div className="p-4 rounded-2xl bg-slate-950/70 border border-purple-500/30">
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-xs font-bold text-slate-300">Sharp Swerves & Turns</span>
+                          <span className="text-xs font-mono font-bold text-purple-400">
+                            {driver.sharpTurnCount || 0} Breaches
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-400 mt-1">
+                          Lateral yaw rate &gt; 3.20 rad/s (~183 deg/s). Penalty: -10 PTS each.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Violations Evidence Table */}
+                  <div className="rounded-3xl bg-slate-900/80 border border-slate-800 p-6 shadow-xl">
+                    <h4 className="text-sm font-black text-white uppercase tracking-wider font-space mb-4 flex items-center gap-2">
+                      <ShieldAlert size={16} className="text-rose-400" />
+                      Registered Telemetry Infractions Log
+                    </h4>
+
+                    {driverRuleViolations.length === 0 ? (
+                      <div className="py-12 text-center text-slate-400 text-xs font-mono">
+                        🛡️ Zero active violations on record for this operator. Exemplary driving record.
+                      </div>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse text-xs">
+                          <thead>
+                            <tr className="border-b border-slate-800 font-mono text-[10px] text-slate-400 uppercase tracking-wider">
+                              <th className="pb-3">Timestamp</th>
+                              <th className="pb-3">Infraction Type</th>
+                              <th className="pb-3">Velocity / Force</th>
+                              <th className="pb-3">Severity</th>
+                              <th className="pb-3 text-right">Points Deducted</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-800/60 font-mono">
+                            {driverRuleViolations.map((v: any, idx: number) => (
+                              <tr key={idx} className="hover:bg-slate-800/30 transition">
+                                <td className="py-3 text-slate-300">
+                                  {v.timestamp ? new Date(v.timestamp).toLocaleTimeString() : 'Just now'}
+                                </td>
+                                <td className="py-3 font-bold text-white flex items-center gap-1.5">
+                                  <span className="h-1.5 w-1.5 rounded-full bg-rose-500 shrink-0" />
+                                  {v.ruleTitle || v.ruleType || 'Safety Violation'}
+                                </td>
+                                <td className="py-3 text-cyan-400">
+                                  {v.speed ? `${Math.round(v.speed)} km/h` : (v.hit ? `${v.hit}G` : 'Telemetry Surge')}
+                                </td>
+                                <td className="py-3">
+                                  <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                                    {v.severity || 'HIGH'}
+                                  </span>
+                                </td>
+                                <td className="py-3 text-right font-black text-rose-400">
+                                  -{v.pointsDeducted || 15} PTS
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
 

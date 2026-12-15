@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
+import { MapContainer, TileLayer, Marker, Popup, Polyline, Circle, Tooltip, useMap } from "react-leaflet";
 import L from "leaflet";
 import { io } from "socket.io-client";
 import {
@@ -120,6 +120,8 @@ export default function DashboardHome({ user, onLogout }) {
   const [drivers, setDrivers] = useState([]);
   const [selectedDriver, setSelectedDriver] = useState(null);
   const [socketConnected, setSocketConnected] = useState(false);
+  const [geofences, setGeofences] = useState([]);
+  const [trafficCondition, setTrafficCondition] = useState(null);
   const [stats, setStats] = useState({
     activeDrivers: 0,
     averageSafety: 0,
@@ -149,6 +151,15 @@ export default function DashboardHome({ user, onLogout }) {
     });
     socket.on("job_assigned", (job) => setPendingJob(job));
     socket.on("order_assigned", (job) => setPendingJob(job));
+    socket.on("geofences_sync", (zones) => {
+      if (Array.isArray(zones)) setGeofences(zones);
+    });
+    socket.on("traffic_condition_update", (data) => {
+      setTrafficCondition(data);
+    });
+    socket.on("traffic_update", (data) => {
+      setTrafficCondition(data);
+    });
     socket.on("driver_location_update", (data) => {
       setDrivers((prev) => {
         const updated = [...prev];
@@ -259,9 +270,9 @@ export default function DashboardHome({ user, onLogout }) {
       const avgSafety =
         allDrivers.length > 0
           ? Math.round(
-              allDrivers.reduce((acc, d) => acc + (d.safetyScore || 100), 0) /
-                allDrivers.length
-            )
+            allDrivers.reduce((acc, d) => acc + (d.safetyScore || 100), 0) /
+            allDrivers.length
+          )
           : 0;
       setDrivers(allDrivers);
       setAlerts(fetchedAlerts);
@@ -515,9 +526,34 @@ export default function DashboardHome({ user, onLogout }) {
                 className="h-full w-full z-10"
               >
                 <TileLayer
-                  attribution='&copy; Google Maps'
-                  url="https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}"
+                  attribution='&copy; Google Maps with Live Traffic'
+                  url="https://mt1.google.com/vt/lyrs=m,traffic&x={x}&y={y}&z={z}"
                 />
+                {/* School Safety Zones & Restricted Speed Geofences */}
+                {geofences.map((geo) => (
+                  <Circle
+                    key={geo.id}
+                    center={[geo.centerLat, geo.centerLng]}
+                    radius={geo.radiusMeters || 250}
+                    pathOptions={{
+                      color: geo.type === 'school' ? '#10b981' : (geo.color || '#38bdf8'),
+                      fillColor: geo.type === 'school' ? '#10b981' : (geo.color || '#38bdf8'),
+                      fillOpacity: 0.18,
+                      weight: 2,
+                      dashArray: '5 6',
+                    }}
+                  >
+                    <Tooltip direction="top" offset={[0, -10]} className="bg-slate-900 border border-slate-700 text-white p-2 rounded-xl text-xs font-mono">
+                      <div className="font-bold flex items-center gap-1.5 text-emerald-400">
+                        <span>{geo.type === 'school' ? '🎒' : '🛡️'}</span>
+                        <span>{geo.name}</span>
+                      </div>
+                      <div className="text-[10px] text-slate-300 mt-1">
+                        Speed Limit: <strong className="text-white">{geo.speedLimitKph || 25} km/h</strong> • Radius: {geo.radiusMeters || 250}m
+                      </div>
+                    </Tooltip>
+                  </Circle>
+                ))}
                 <WebLocateControl />
                 {drivers.map((d) => {
                   const lat = d.user?.latitude || 12.7272;
@@ -584,11 +620,10 @@ export default function DashboardHome({ user, onLogout }) {
                   return (
                     <div
                       key={i}
-                      className={`flex items-start gap-3 p-3 rounded-xl border ${
-                        isCritical
+                      className={`flex items-start gap-3 p-3 rounded-xl border ${isCritical
                           ? "bg-red-50 border-red-100 text-red-700"
                           : "bg-amber-50 border-amber-100 text-amber-700"
-                      }`}
+                        }`}
                     >
                       <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                       <div className="min-w-0">
@@ -608,11 +643,10 @@ export default function DashboardHome({ user, onLogout }) {
           <div className="bg-white rounded-[20px] border border-slate-200/80 p-5 shadow-sm">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-sm font-bold text-[#1B3B2B]">Drivers Online</h3>
-              <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full border ${
-                stats.activeDrivers > 0
+              <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full border ${stats.activeDrivers > 0
                   ? "bg-emerald-50 text-emerald-600 border-emerald-100"
                   : "bg-slate-100 text-slate-400 border-slate-200"
-              }`}>
+                }`}>
                 {stats.activeDrivers} active
               </span>
             </div>
@@ -631,15 +665,13 @@ export default function DashboardHome({ user, onLogout }) {
                     <button
                       key={d.id}
                       onClick={() => setSelectedDriver(d)}
-                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                        idx === 0
+                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${idx === 0
                           ? "bg-[#1B3B2B] border-[#1B3B2B] text-white"
                           : "bg-[#F5F0E8] border-slate-200 hover:bg-slate-100 text-slate-800"
-                      }`}
+                        }`}
                     >
-                      <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${
-                        idx === 0 ? "bg-white/20 text-white" : "bg-[#1B3B2B]/10 text-[#1B3B2B]"
-                      }`}>
+                      <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${idx === 0 ? "bg-white/20 text-white" : "bg-[#1B3B2B]/10 text-[#1B3B2B]"
+                        }`}>
                         {(d.user?.firstName?.[0] || "D")}
                       </div>
                       <div className="flex-1 min-w-0">
@@ -650,9 +682,8 @@ export default function DashboardHome({ user, onLogout }) {
                           {d.licenseNumber || "—"}
                         </p>
                       </div>
-                      <span className={`text-[13px] font-bold tabular-nums shrink-0 ${
-                        idx === 0 ? "text-white" : d.safetyScore >= 85 ? "text-emerald-600" : d.safetyScore >= 70 ? "text-amber-500" : "text-red-500"
-                      }`}>
+                      <span className={`text-[13px] font-bold tabular-nums shrink-0 ${idx === 0 ? "text-white" : d.safetyScore >= 85 ? "text-emerald-600" : d.safetyScore >= 70 ? "text-amber-500" : "text-red-500"
+                        }`}>
                         {d.safetyScore ?? "—"}
                       </span>
                     </button>

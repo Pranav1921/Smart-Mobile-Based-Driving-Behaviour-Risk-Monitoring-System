@@ -199,9 +199,10 @@ export class DriverController {
   async deleteDriver(req: Request, res: Response, next: NextFunction) {
     try {
       const { id } = req.params;
-      const driver = await driverService.getDriverProfile(id);
+      const driver = await driverService.getDriverProfile(id).catch(() => null);
 
       if (
+        driver &&
         req.user?.role !== 'SUPER_ADMIN' &&
         req.user?.role !== 'FLEET_ADMIN' &&
         driver.user?.organizationId &&
@@ -211,15 +212,53 @@ export class DriverController {
         throw new ForbiddenError('Access Denied');
       }
 
-      await driverService.deleteDriver(id);
+      const reason = req.body?.reason || req.query?.reason || 'Account deactivated by Fleet Command.';
+      const result = await driverService.deleteDriver(id);
 
-      // Purge from socket live memory
-      const { socketManager } = await import('../sockets/socket.manager');
-      socketManager.removeDriver(id);
+      // Broadcast instant termination to mobile app and purge from socket memory
+      try {
+        const { socketManager } = await import('../sockets/socket.manager');
+        const io = socketManager.getIO();
+        const terminationPayload = {
+          driverId: driver?.id || id,
+          userId: driver?.userId || id,
+          email: driver?.user?.email,
+          reason: String(reason),
+          timestamp: new Date().toISOString(),
+        };
+
+        if (io) {
+          io.to(`user:${id}`).emit('driver_account_terminated', terminationPayload);
+          if (driver?.id && driver.id !== id) {
+            io.to(`user:${driver.id}`).emit('driver_account_terminated', terminationPayload);
+          }
+          if (driver?.userId && driver.userId !== id) {
+            io.to(`user:${driver.userId}`).emit('driver_account_terminated', terminationPayload);
+          }
+          io.emit('driver_account_terminated', terminationPayload);
+        }
+
+        socketManager.removeDriver(id);
+        if (driver?.id && driver.id !== id) {
+          socketManager.removeDriver(driver.id);
+        }
+        if (driver?.userId && driver.userId !== id) {
+          socketManager.removeDriver(driver.userId);
+        }
+        if (driver?.user?.email) {
+          socketManager.removeDriver(driver.user.email);
+        }
+        if (driver?.user?.firstName) {
+          socketManager.removeDriver(driver.user.firstName);
+        }
+      } catch (sockErr) {
+        console.warn('[DriverController] Socket termination broadcast warning:', sockErr);
+      }
 
       res.status(200).json({
         status: 'success',
         message: 'Driver removed from database and registry successfully',
+        data: result,
       });
     } catch (error) {
       next(error);
@@ -283,6 +322,20 @@ export class DriverController {
       const { id } = req.params;
       const { reason } = req.body;
       const result = await driverService.rejectDriverApplication(id, reason);
+      res.status(200).json({
+        status: 'success',
+        message: result.message,
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async resendCredentials(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { id } = req.params;
+      const result = await driverService.resendCredentials(id);
       res.status(200).json({
         status: 'success',
         message: result.message,

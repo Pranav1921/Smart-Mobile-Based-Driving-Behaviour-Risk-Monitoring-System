@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   LayoutDashboard, Users, Map, Package, Zap, LogOut,
   ChevronsLeft, X, ShieldAlert, Cpu, Activity, FileSpreadsheet,
-  UserCheck, Radio
+  UserCheck, Radio, ExternalLink
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useSocket } from '@/hooks/SocketContext'

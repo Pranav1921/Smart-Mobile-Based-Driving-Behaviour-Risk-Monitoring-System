@@ -1,13 +1,20 @@
 @echo off
-title Smart Driving Behaviour & Risk Monitoring System - Start All Services
+title Smart Driving Behaviour ^& Risk Monitoring System - Start All Services
 
 echo ================================================================
-echo   Smart Driving Behaviour & Risk Monitoring System
+echo   Smart Driving Behaviour ^& Risk Monitoring System
 echo   Launching All Services
 echo ================================================================
 echo.
 
 cd /d "%~dp0"
+
+:: 0. Check / Start Redis container if docker is available
+docker ps --format "{{.Names}}" 2>nul | findstr /i "smartdrive-redis" >nul
+if %errorlevel% neq 0 (
+    echo Starting Redis container...
+    docker start smartdrive-redis >nul 2>&1
+)
 
 echo [1/4] Starting Node.js Backend Gateway (port 3000)...
 cd backend
@@ -15,7 +22,7 @@ if not exist node_modules (
     call npm install
 )
 call npx prisma generate --schema=src/prisma/schema.prisma
-start "SmartDrive-Backend" cmd /k "npm run dev"
+start "SmartDrive-Backend" cmd /k "set NODE_OPTIONS=--max-old-space-size=4096 && npm run dev"
 cd ..
 timeout /t 3 /nobreak > nul
 

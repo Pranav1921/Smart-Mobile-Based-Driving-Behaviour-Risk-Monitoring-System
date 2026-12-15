@@ -52,7 +52,11 @@ export class DriverService {
   }
 
   async getDriversList(organizationId?: string | null, zone?: string | null, skip = 0, take = 100) {
-    const where: any = {};
+    const where: any = {
+      status: {
+        notIn: ['PENDING', 'pending', 'PENDING_APPROVAL', 'pending_approval', 'REJECTED', 'rejected'],
+      },
+    };
     if (organizationId) {
       where.user = {
         ...where.user,
@@ -111,12 +115,20 @@ export class DriverService {
   }
 
   async deleteDriver(driverId: string) {
-    const driver = await driverRepository.findById(driverId);
-    if (!driver) {
-      throw new NotFoundError('Driver profile not found');
-    }
+    const deleted = await driverRepository.delete(driverId);
 
-    return driverRepository.delete(driver.id);
+    try {
+      const { socketManager } = await import('../sockets/socket.manager');
+      socketManager.removeDriver(driverId);
+      if (deleted?.id && deleted.id !== driverId) {
+        socketManager.removeDriver(deleted.id);
+      }
+      if (deleted?.userId && deleted.userId !== driverId) {
+        socketManager.removeDriver(deleted.userId);
+      }
+    } catch (_) {}
+
+    return deleted || { id: driverId, status: 'REMOVED_FROM_REGISTRY' };
   }
 
   async updateProfile(driverId: string, data: any) {
@@ -429,14 +441,16 @@ export class DriverService {
 
     try {
       const { socketManager } = await import('../sockets/socket.manager');
-      socketManager.emitToDashboards('driver_application_approved', {
+      const approvePayload = {
         email: driver.user.email,
         driverCode,
         tempPassword,
         driverId: driver.id,
         name: driverName,
         status: 'ACTIVE',
-      });
+      };
+      socketManager.emitToDashboards('driver_application_approved', approvePayload);
+      socketManager.io?.emit('driver_application_approved', approvePayload);
       socketManager.emitToDashboards('driver_request_updated', {
         driverId: driver.id,
         status: 'ACTIVE',
@@ -477,13 +491,15 @@ export class DriverService {
 
     try {
       const { socketManager } = await import('../sockets/socket.manager');
-      socketManager.emitToDashboards('driver_application_rejected', {
+      const rejectPayload = {
         driverId: driver.id,
         email: driver.user.email,
         name: driverName,
         status: 'REJECTED',
         reason: reason || 'Application rejected by Regional Command',
-      });
+      };
+      socketManager.emitToDashboards('driver_application_rejected', rejectPayload);
+      socketManager.io?.emit('driver_application_rejected', rejectPayload);
       socketManager.emitToDashboards('driver_request_updated', {
         driverId: driver.id,
         status: 'REJECTED',
@@ -493,10 +509,67 @@ export class DriverService {
       });
     } catch (_) {}
 
+      return {
+        success: true,
+        driver: updatedDriver,
+        message: 'Driver application rejected',
+      };
+    }
+
+  async resendCredentials(driverId: string) {
+    let driver: any = await driverRepository.findById(driverId);
+    if (!driver) {
+      driver = await driverRepository.findByUserId(driverId);
+    }
+    if (!driver) {
+      throw new NotFoundError('Driver profile not found');
+    }
+
+    const badges: string[] = (driver.badges as string[]) || [];
+    const driverCodeBadge = badges.find((b: string) => b.startsWith('driver_code:'));
+    const driverCode = driverCodeBadge
+      ? driverCodeBadge.replace('driver_code:', '')
+      : `DRV-PTR-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
+
+    const tempPassword = `SmartPass#${Math.floor(1000 + Math.random() * 9000)}`;
+    const salt = await bcrypt.genSalt(10);
+    const passwordHash = await bcrypt.hash(tempPassword, salt);
+
+    await userRepository.update(driver.user.id, { passwordHash });
+
+    const updatedBadges = [
+      ...badges.filter((b: string) => !b.startsWith('driver_code:') && b !== 'must_change_password'),
+      `driver_code:${driverCode}`,
+      'must_change_password',
+      'parivahan_verified',
+    ];
+
+    await driverRepository.update(driver.id, {
+      status: 'ACTIVE',
+      badges: updatedBadges,
+    });
+
+    const driverName = `${driver.user.firstName || ''} ${driver.user.lastName || ''}`.trim() || 'Driver';
+
+    const sent = await emailService.sendDriverApprovalEmail({
+      toEmail: driver.user.email,
+      driverName,
+      driverCode,
+      tempPassword,
+      zone: (driver.user as any).zone || 'Regional Hub',
+    });
+
+    logger.info(`[RESEND CREDENTIALS] Email dispatched to ${driver.user.email}. Result: ${sent}`);
+
     return {
       success: true,
-      driver: updatedDriver,
-      message: 'Driver application rejected',
+      emailSent: sent,
+      driverCode,
+      tempPassword,
+      email: driver.user.email,
+      message: sent
+        ? `Credentials successfully emailed to ${driver.user.email}`
+        : `Password updated to ${tempPassword}, but email could not be delivered.`,
     };
   }
 }

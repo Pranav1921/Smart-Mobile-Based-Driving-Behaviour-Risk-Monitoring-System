@@ -43,6 +43,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Map<String, dynamic>? _submittedResult;
   Timer? _statusCheckTimer;
   bool _isApproved = false;
+  bool _isRejected = false;
+  String? _rejectionReason;
   String? _approvedDriverCode;
   String? _approvedTempPassword;
 
@@ -166,16 +168,33 @@ class _RegisterScreenState extends State<RegisterScreen> {
       }
       try {
         final statusRes = await ApiService.checkApplicationStatus(email, trackingId: trackingId);
-        // Strictly require verified approval with assigned driver code from the administrator
-        if (statusRes != null && statusRes['isApproved'] == true && statusRes['driverCode'] != null) {
-          timer.cancel();
-          if (mounted) {
-            HapticService.success();
-            setState(() {
-              _isApproved = true;
-              _approvedDriverCode = statusRes['driverCode'] as String? ?? 'DRV-PTR-2026-001';
-              _approvedTempPassword = statusRes['tempPassword'] as String?;
-            });
+        if (statusRes != null) {
+          final isApproved = statusRes['isApproved'] == true;
+          final isRejected = statusRes['isRejected'] == true || statusRes['status'] == 'REJECTED';
+
+          if (isApproved && statusRes['driverCode'] != null) {
+            timer.cancel();
+            if (mounted) {
+              HapticService.success();
+              setState(() {
+                _isApproved = true;
+                _isRejected = false;
+                _approvedDriverCode = statusRes['driverCode'] as String? ?? 'DRV-ACTIVE-OPERATOR';
+                _approvedTempPassword = statusRes['tempPassword'] as String?;
+              });
+            }
+          } else if (isRejected) {
+            timer.cancel();
+            if (mounted) {
+              HapticService.error();
+              setState(() {
+                _isApproved = false;
+                _isRejected = true;
+                _rejectionReason = statusRes['rejectionReason'] as String? ?? 
+                                   statusRes['reason'] as String? ?? 
+                                   'Driving License details could not be verified on MoRTH Sarathi.';
+              });
+            }
           }
         }
       } catch (_) {}
@@ -902,7 +921,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final name = _submittedResult?['name'] ?? 'Driver';
     final licenseNumber = _submittedResult?['licenseNumber'] ?? '';
     final vehicleType = _submittedResult?['vehicleType'] ?? 'Scooty';
-    final driverCode = _approvedDriverCode ?? 'DRV-PTR-2026-001';
+    final driverCode = _approvedDriverCode ?? 'DRV-ACTIVE-OPERATOR';
 
     return Scaffold(
       backgroundColor: HardwarePalette.chalkChassis,
@@ -916,12 +935,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
               color: Colors.white,
               borderRadius: BorderRadius.circular(24),
               border: Border.all(
-                color: _isApproved ? const Color(0xFF10B981) : HardwarePalette.matrixBorderLight, 
-                width: _isApproved ? 2.0 : 1.5,
+                color: _isApproved 
+                  ? const Color(0xFF10B981) 
+                  : (_isRejected ? const Color(0xFFEF4444) : HardwarePalette.matrixBorderLight), 
+                width: (_isApproved || _isRejected) ? 2.0 : 1.5,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: _isApproved ? const Color(0xFF10B981).withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.04),
+                  color: _isApproved 
+                    ? const Color(0xFF10B981).withValues(alpha: 0.12) 
+                    : (_isRejected ? const Color(0xFFEF4444).withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.04)),
                   blurRadius: 18,
                   offset: const Offset(0, 6),
                 ),
@@ -1182,6 +1205,230 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             const SizedBox(width: 8),
                             const Icon(Icons.arrow_forward_rounded, size: 16),
                           ],
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              : _isRejected
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // ── REJECTED HEADER ICON ──────────────────────────────
+                    Container(
+                      width: 80,
+                      height: 80,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0xFFEF4444).withValues(alpha: 0.15),
+                        border: Border.all(color: const Color(0xFFEF4444), width: 3),
+                      ),
+                      child: const Center(
+                        child: Icon(Icons.cancel_rounded, size: 48, color: Color(0xFFDC2626)),
+                      ),
+                    )
+                        .animate()
+                        .shake(duration: 500.ms, curve: Curves.easeInOut)
+                        .shimmer(duration: 1200.ms, color: Colors.white70),
+                    const SizedBox(height: 12),
+
+                    // ── REJECTED STATUS BADGE ─────────────────────────────
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEE2E2),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: const Color(0xFFEF4444)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.error_outline_rounded, size: 13, color: Color(0xFFDC2626)),
+                          const SizedBox(width: 5),
+                          Text(
+                            "APPLICATION REJECTED ❌",
+                            style: GoogleFonts.jetBrainsMono(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.5,
+                              color: const Color(0xFF991B1B),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+
+                    // ── TITLE & SUBTITLE ─────────────────────────────────
+                    Text(
+                      "APPLICATION NOT APPROVED",
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.spaceGrotesk(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.5,
+                        color: const Color(0xFF991B1B),
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      "The regional administrator has reviewed your application and could not approve it based on the submitted records.",
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.inter(
+                        fontSize: 11.5,
+                        color: HardwarePalette.silkscreenDark.withValues(alpha: 0.72),
+                        height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // ── REJECTION REASON CARD ────────────────────────────
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF7F1D1D), Color(0xFF991B1B)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFFEF4444).withValues(alpha: 0.25),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(Icons.info_outline_rounded, size: 13, color: Color(0xFFFCA5A5)),
+                              const SizedBox(width: 5),
+                              Text(
+                                "ADMINISTRATOR REJECTION REMARKS",
+                                style: GoogleFonts.jetBrainsMono(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 1.0,
+                                  color: const Color(0xFFFCA5A5),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            _rejectionReason ?? "Driving License details could not be verified on MoRTH Sarathi.",
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.jetBrainsMono(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                              height: 1.35,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // ── DOSSIER DETAILS SUMMARY ──────────────────────────
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF2F2),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFFECACA)),
+                      ),
+                      child: Column(
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text("APPLICATION REF", style: GoogleFonts.jetBrainsMono(fontSize: 8.5, fontWeight: FontWeight.w700, color: HardwarePalette.silkscreenSubtle)),
+                              Text(trackingId, style: GoogleFonts.jetBrainsMono(fontSize: 11, fontWeight: FontWeight.w800, color: HardwarePalette.silkscreenDark)),
+                            ],
+                          ),
+                          const Divider(height: 14, thickness: 0.8),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text("JURISDICTION", style: GoogleFonts.jetBrainsMono(fontSize: 8.5, fontWeight: FontWeight.w700, color: HardwarePalette.silkscreenSubtle)),
+                              Text(hubName, style: GoogleFonts.jetBrainsMono(fontSize: 11, fontWeight: FontWeight.w800, color: HardwarePalette.silkscreenDark)),
+                            ],
+                          ),
+                          if (licenseNumber.isNotEmpty) ...[
+                            const Divider(height: 14, thickness: 0.8),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text("LICENSE NUMBER", style: GoogleFonts.jetBrainsMono(fontSize: 8.5, fontWeight: FontWeight.w700, color: HardwarePalette.silkscreenSubtle)),
+                                Text(licenseNumber, style: GoogleFonts.jetBrainsMono(fontSize: 11, fontWeight: FontWeight.w800, color: HardwarePalette.silkscreenDark)),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // ── ACTION BUTTONS ───────────────────────────────────
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          HapticService.selectionClick();
+                          setState(() {
+                            _submittedResult = null;
+                            _isRejected = false;
+                            _isApproved = false;
+                            _rejectionReason = null;
+                          });
+                        },
+                        icon: const Icon(Icons.refresh_rounded, size: 16),
+                        label: Text(
+                          "CORRECT & RE-APPLY",
+                          style: GoogleFonts.jetBrainsMono(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.0,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFDC2626),
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          elevation: 3,
+                          shadowColor: const Color(0xFFDC2626).withValues(alpha: 0.4),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 42,
+                      child: OutlinedButton(
+                        onPressed: () {
+                          HapticService.selectionClick();
+                          Navigator.pushNamedAndRemoveUntil(context, AppRoutes.login, (r) => false);
+                        },
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: HardwarePalette.silkscreenDark,
+                          side: BorderSide(color: HardwarePalette.matrixBorderLight),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        child: Text(
+                          "RETURN TO SIGN IN",
+                          style: GoogleFonts.jetBrainsMono(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.5,
+                          ),
                         ),
                       ),
                     ),

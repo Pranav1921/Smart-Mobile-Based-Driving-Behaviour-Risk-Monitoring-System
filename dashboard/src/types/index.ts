@@ -36,6 +36,10 @@ export interface LivePothole {
   roadName?: string
   regionId?: string
   timestamp: string
+  hazardType?: string
+  status?: string
+  detectionCount?: number
+  confirmedByDriver?: boolean
 }
 
 export interface RuleViolation {
@@ -97,6 +101,12 @@ export interface Driver {
   photo: string
   avatar?: string
   status: DriverStatus
+  isOnline?: boolean
+  driverName?: string
+  vehicleType?: string
+  vehicleModel?: string
+  latitude?: number
+  longitude?: number
   driverType?: DriverType
   leaveReason?: string
   vehicleId: string
@@ -131,6 +141,8 @@ export interface Driver {
   vehicleName?: string
   vehiclePlate?: string
   activeOrder?: any
+  orderAmount?: number
+  orderId?: string
   maxSpeedToday?: number
   orderItems?: string
   deliveryFrom?: string

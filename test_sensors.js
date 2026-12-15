@@ -8,7 +8,9 @@
  *   node test_sensors.js crash     -> Simulates 60 km/h driving followed by sudden deceleration (0 km/h) & 4.5G force impact.
  *   node test_sensors.js ping-timeout -> Connects as driver and waits for Admin Safety Ping, then lets 30s expire to test NO RESPONSE alert.
  *   node test_sensors.js ping-safe -> Connects as driver, receives Admin Safety Ping, and immediately confirms safe.
- *   node test_sensors.js stream    -> Continuously streams real-time sensor & GPS updates.
+ *   node test_sensors.js stream      -> Continuously streams real-time sensor & GPS updates.
+ *   node test_sensors.js pothole-3x  -> Feeds pothole detection 3 times sequentially to test adaptive map marker.
+ *   node test_sensors.js deadzone    -> Moves vehicle into Charmadi Ghat Blackout Zone to test dead-zone alert.
  */
 
 let io;
@@ -56,6 +58,10 @@ socket.on('connect', () => {
     runCrashSimulation();
   } else if (mode === 'stream') {
     runTelemetryStream();
+  } else if (mode === 'pothole-3x') {
+    runAdaptivePotholeTest();
+  } else if (mode === 'deadzone') {
+    runDeadZoneTest();
   } else if (mode === 'ping-timeout') {
     console.log('\n⏳ Listening for Admin Safety Ping from Dashboard...');
     console.log('   (When admin sends Step 1 Ping, timer will count down 30s without responding to trigger NO RESPONSE alert)');
@@ -210,4 +216,82 @@ function runTelemetryStream() {
 
     console.log(`[Stream] Speed: ${speed.toFixed(1)} km/h | G-Force: ${gForce.toFixed(2)}g | Lat: ${lat.toFixed(5)}, Lng: ${lng.toFixed(5)}`);
   }, 1000);
+}
+
+function runAdaptivePotholeTest() {
+  console.log('\n🕳️ INITIATING ADAPTIVE 3-HIT POTHOLE TEST IN PUTTUR CORRIDOR...');
+  const lat = 12.7749;
+  const lng = 75.2023;
+
+  // Hit 1
+  console.log('\n👉 FEED #1: First driver encounters road roughness (2.1G)...');
+  socket.emit('pothole_detected', {
+    driverId: DRIVER_ID,
+    driverName: DRIVER_NAME,
+    latitude: lat,
+    longitude: lng,
+    vibrationRate: 2.1,
+    intensity: 0.65,
+    roadName: 'Main Commercial Bypass, Puttur',
+    timestamp: new Date().toISOString()
+  });
+  console.log('   ✓ Map shows: [⚠️ REPORTED ROUGHNESS (1 Hit - Verifying)] in Yellow.');
+
+  setTimeout(() => {
+    // Hit 2
+    console.log('\n👉 FEED #2: Second vehicle hits the same location within 45m (3.4G)...');
+    socket.emit('pothole_detected', {
+      driverId: 'driver-relay-2',
+      driverName: 'Rajesh Kumar (Relay Scout)',
+      latitude: lat + 0.0001,
+      longitude: lng + 0.0001,
+      vibrationRate: 3.4,
+      intensity: 0.85,
+      roadName: 'Main Commercial Bypass, Puttur',
+      timestamp: new Date().toISOString()
+    });
+    console.log('   ✓ Map updates in-place to: [⚡ VERIFIED POTHOLE (2 Hits)] in Orange.');
+  }, 2500);
+
+  setTimeout(() => {
+    // Hit 3
+    console.log('\n👉 FEED #3: Third vehicle hits the spot (4.2G vertical shock)!');
+    socket.emit('pothole_detected', {
+      driverId: 'driver-truck-3',
+      driverName: 'Mohan Das (Logistics Van)',
+      latitude: lat,
+      longitude: lng,
+      vibrationRate: 4.2,
+      intensity: 1.0,
+      roadName: 'Main Commercial Bypass, Puttur',
+      timestamp: new Date().toISOString()
+    });
+    console.log('   ✓ Map updates in-place to: [🚨 CONFIRMED ROAD HAZARD ZONE (3+ Hits)] in Pulsing Deep Red!');
+    console.log('   ✓ Driver Penalty Shield Active (25% Discount Applied).');
+    console.log('   ✓ Audible speech alert fired to approaching drivers!');
+  }, 5000);
+}
+
+function runDeadZoneTest() {
+  console.log('\n📡 INITIATING CHARMADI GHAT CELLULAR DEAD-ZONE TEST...');
+  const deadLat = 12.7880;
+  const deadLng = 75.2250;
+
+  console.log('🚗 Moving vehicle into Charmadi Ghat Blackout Zone (Lat: 12.7880, Lng: 75.2250)...');
+  socket.emit('gps_update', {
+    driverId: DRIVER_ID,
+    driverName: DRIVER_NAME,
+    latitude: deadLat,
+    longitude: deadLng,
+    speed: 38.0,
+    heading: 95,
+    status: 'online',
+    isDeadZone: true,
+    timestamp: new Date().toISOString()
+  });
+
+  console.log('🚨 Sent GPS update inside Charmadi Ghat Dead Zone!');
+  console.log('   ✓ Admin Dashboard will display Deadzone Toast Banner.');
+  console.log('   ✓ Mobile App enters Ghat Offline Buffering Mode.');
+  console.log('   ✓ Marker displays Cyan / Deadzone Border on Live Map.');
 }

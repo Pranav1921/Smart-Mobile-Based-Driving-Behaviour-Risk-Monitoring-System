@@ -304,9 +304,9 @@ export const PREDEFINED_REGIONS: RegionOption[] = [
     district: 'Dakshina Kannada',
     talukCode: 'KA-19-KB',
     passcode: 'kadaba2026',
-    center: [12.5700, 75.3200],
+    center: [12.7425, 75.4644],
     zoom: 13,
-    boundaryPolygon: makeOrganicLandShape(12.5700, 75.3200, 0.05, 0.065, 2.1),
+    boundaryPolygon: makeOrganicLandShape(12.7425, 75.4644, 0.05, 0.065, 2.1),
     activeDriversCount: 3,
   },
   // --- DAKSHINA KANNADA (Exact Organic Landform Traces for Puttur, Mangalore, Bantwal, Belthangady, Sullia) ---

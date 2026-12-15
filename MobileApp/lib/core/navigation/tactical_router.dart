@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 class TacticalRouter {
+  static final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
   static Route createRoute(Widget page, {RouteSettings? settings}) {
     return PageRouteBuilder(
       settings: settings,

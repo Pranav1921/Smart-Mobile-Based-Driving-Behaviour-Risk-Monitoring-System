@@ -1,0 +1,2704 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SmartDrive • Fleet Remote Controller &amp; Simulation Studio</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <style>
+    :root {
+      --bg: #0a0e17;
+      --card-bg: #111827;
+      --card-border: #1f2937;
+      --card-hover: #1e293b;
+      --text: #f9fafb;
+      --text-muted: #9ca3af;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --emerald: #10b981;
+      --rose: #ef4444;
+      --amber: #f59e0b;
+      --cyan: #06b6d4;
+      --purple: #8b5cf6;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: var(--font);
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 1.2rem 1rem 3rem;
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.12) 0%, transparent 50%),
+        radial-gradient(circle at 50% 100%, rgba(16, 185, 129, 0.08) 0%, transparent 50%);
+    }
+
+    .container {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-direction: column;
+      gap: 1.1rem;
+    }
+
+    /* ── HEADER ── */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 0.85rem;
+      border-bottom: 1px solid var(--card-border);
+      flex-wrap: wrap;
+      gap: 0.6rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .brand-icon {
+      font-size: 1.5rem;
+      background: rgba(59, 130, 246, 0.15);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      padding: 0.35rem;
+      border-radius: 10px;
+      line-height: 1;
+    }
+
+    .brand h1 {
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+
+    .brand p {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.3rem 0.75rem;
+      border-radius: 9999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: #064e3b;
+      color: #6ee7b7;
+      border: 1px solid #059669;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 8px #10b981;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+
+      50% {
+        opacity: 0.4;
+        transform: scale(0.85);
+      }
+    }
+
+    /* ── TARGET ACCOUNT BAR ── */
+    .target-bar {
+      background: linear-gradient(135deg, #111827 0%, #172554 100%);
+      border: 1.5px solid #2563eb;
+      border-radius: 12px;
+      padding: 0.85rem 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      box-shadow: 0 4px 18px rgba(37, 99, 235, 0.2);
+    }
+
+    .target-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .target-label {
+      color: #93c5fd;
+      font-weight: 800;
+      text-transform: uppercase;
+      font-size: 0.68rem;
+      letter-spacing: 0.08em;
+    }
+
+    .driver-badge {
+      background: #1e3a8a;
+      border: 1px solid #3b82f6;
+      color: #bfdbfe;
+      padding: 0.35rem 0.85rem;
+      border-radius: 8px;
+      font-weight: 800;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .btn-sync {
+      background: #1f2937;
+      color: #d1d5db;
+      border: 1px solid #374151;
+      padding: 0.35rem 0.75rem;
+      border-radius: 7px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+
+    .btn-sync:hover {
+      background: #374151;
+      color: #ffffff;
+      border-color: #64748b;
+    }
+
+    /* ── QUICK DRIVER SELECTOR PILLS ── */
+    .pills-container {
+      display: flex;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+      margin: 0.6rem 0;
+    }
+
+    .pill-btn {
+      background: #111827;
+      border: 1.5px solid #374151;
+      color: #cbd5e1;
+      padding: 0.45rem 0.75rem;
+      border-radius: 9999px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .pill-btn:hover {
+      background: #1f2937;
+      border-color: #3b82f6;
+      color: #ffffff;
+      transform: translateY(-1px);
+    }
+
+    .pill-btn.active {
+      background: rgba(16, 185, 129, 0.2) !important;
+      border-color: #10b981 !important;
+      color: #6ee7b7 !important;
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.4);
+    }
+
+    .pill-btn.pill-pranav {
+      border-color: rgba(139, 92, 246, 0.6);
+      color: #d8b4fe;
+    }
+
+    .pill-btn.pill-pranav.active {
+      background: rgba(139, 92, 246, 0.25) !important;
+      border-color: #a855f7 !important;
+      color: #f3e8ff !important;
+      box-shadow: 0 0 14px rgba(168, 85, 247, 0.5);
+    }
+
+    /* ── CARDS ── */
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 1.15rem;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+      transition: border-color 0.2s;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.85rem;
+    }
+
+    .card-title {
+      font-size: 0.88rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      color: #ffffff;
+    }
+
+    .badge-subtle {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      background: rgba(59, 130, 246, 0.12);
+      color: #60a5fa;
+      border: 1px solid rgba(59, 130, 246, 0.25);
+    }
+
+    /* ── INPUTS & BUTTONS ── */
+    .text-input,
+    .select-input {
+      background: #1f2937;
+      border: 1px solid #374151;
+      color: #ffffff;
+      padding: 0.6rem 0.8rem;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      outline: none;
+      transition: all 0.15s;
+    }
+
+    .text-input:focus,
+    .select-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 10px rgba(59, 130, 246, 0.3);
+    }
+
+    .select-input option {
+      background: #111827;
+      color: #ffffff;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+      border: none;
+      padding: 0.6rem 1rem;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+
+    /* ── FLEET VEHICLE CARDS ── */
+    .fleet-card-container {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(205px, 1fr));
+      gap: 0.65rem;
+      margin-top: 0.6rem;
+      max-height: 420px;
+      overflow-y: auto;
+      padding-right: 0.2rem;
+    }
+
+    .fleet-card {
+      background: #111827;
+      border: 2px solid #1f2937;
+      border-radius: 10px;
+      padding: 0.8rem;
+      cursor: pointer;
+      position: relative;
+      transition: all 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      text-align: left;
+    }
+
+    .fleet-card:hover {
+      background: #1e293b;
+      border-color: #3b82f6;
+      transform: translateY(-2px);
+    }
+
+    .fleet-card.popped {
+      background: rgba(16, 185, 129, 0.16) !important;
+      border-color: #10b981 !important;
+      box-shadow: 0 0 20px rgba(16, 185, 129, 0.4), inset 0 0 10px rgba(16, 185, 129, 0.15) !important;
+      transform: scale(1.02) !important;
+    }
+
+    .fleet-card.popped.card-pranav {
+      background: rgba(139, 92, 246, 0.18) !important;
+      border-color: #a855f7 !important;
+      box-shadow: 0 0 20px rgba(168, 85, 247, 0.45) !important;
+    }
+
+    .fleet-badge-active {
+      display: none;
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      background: #10b981;
+      color: #042f2e;
+      font-size: 0.62rem;
+      font-weight: 900;
+      padding: 0.15rem 0.45rem;
+      border-radius: 4px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .fleet-card.popped .fleet-badge-active {
+      display: block;
+    }
+
+    .fleet-card.popped.card-pranav .fleet-badge-active {
+      background: #a855f7;
+      color: #ffffff;
+    }
+
+    .fleet-header {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .fleet-icon {
+      font-size: 1.45rem;
+    }
+
+    .fleet-name {
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: #ffffff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .fleet-vehicle {
+      font-size: 0.72rem;
+      color: #94a3b8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .fleet-stats {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.7rem;
+      color: #64748b;
+      margin-top: 0.2rem;
+      padding-top: 0.3rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .fleet-speed-val {
+      font-weight: 800;
+      color: #38bdf8;
+    }
+
+    .tag-registered {
+      display: inline-block;
+      font-size: 0.62rem;
+      font-weight: 800;
+      padding: 0.1rem 0.35rem;
+      border-radius: 4px;
+      background: rgba(139, 92, 246, 0.25);
+      color: #d8b4fe;
+      border: 1px solid rgba(139, 92, 246, 0.5);
+    }
+
+    .btn-select-card {
+      margin-top: 0.3rem;
+      padding: 0.3rem 0.5rem;
+      background: #1f2937;
+      border: 1px solid #374151;
+      border-radius: 6px;
+      color: #cbd5e1;
+      font-size: 0.68rem;
+      font-weight: 800;
+      text-align: center;
+      transition: all 0.15s;
+    }
+
+    .fleet-card.popped .btn-select-card {
+      background: #10b981;
+      color: #042f2e;
+      border-color: #059669;
+    }
+
+    .fleet-card.popped.card-pranav .btn-select-card {
+      background: #8b5cf6;
+      color: #ffffff;
+      border-color: #7c3aed;
+    }
+
+    /* ── SPEEDOMETER SLIDER ── */
+    .speed-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 0.5rem;
+    }
+
+    .speed-big {
+      font-size: 2.4rem;
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      color: #60a5fa;
+      line-height: 1;
+    }
+
+    .speed-unit {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-left: 0.3rem;
+    }
+
+    .score-box {
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: var(--emerald);
+    }
+
+    .slider-box {
+      margin: 0.6rem 0 0.8rem;
+    }
+
+    .range-slider {
+      width: 100%;
+      height: 8px;
+      border-radius: 4px;
+      background: #374151;
+      outline: none;
+      -webkit-appearance: none;
+      cursor: pointer;
+    }
+
+    .range-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--primary);
+      box-shadow: 0 0 10px rgba(59, 130, 246, 0.4);
+      cursor: pointer;
+    }
+
+    .presets-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 0.4rem;
+    }
+
+    .btn-preset {
+      background: #1f2937;
+      border: 1px solid #374151;
+      color: #cbd5e1;
+      padding: 0.4rem 0.2rem;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+
+    .btn-preset:hover {
+      background: #374151;
+      color: #ffffff;
+    }
+
+    .btn-preset:active {
+      transform: scale(0.95);
+    }
+
+    /* ── ACTION BUTTONS ── */
+    .grid-2x2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.55rem;
+    }
+
+    .btn-card {
+      background: #1f2937;
+      border: 1px solid #374151;
+      color: #f3f4f6;
+      padding: 0.75rem 0.85rem;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      transition: all 0.15s ease;
+      text-align: left;
+    }
+
+    .btn-card:hover {
+      background: #283548;
+      border-color: #4b5563;
+      transform: translateY(-1px);
+    }
+
+    .btn-card:active {
+      transform: scale(0.97);
+    }
+
+    .btn-card-icon {
+      font-size: 1.4rem;
+      line-height: 1;
+    }
+
+    .btn-card-text h4 {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .btn-card-text p {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      margin-top: 0.15rem;
+    }
+
+    .card-brake {
+      background: rgba(239, 68, 68, 0.08);
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    .card-brake:hover {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: var(--rose);
+    }
+
+    .card-accel {
+      background: rgba(59, 130, 246, 0.08);
+      border-color: rgba(59, 130, 246, 0.35);
+    }
+
+    .card-accel:hover {
+      background: rgba(59, 130, 246, 0.16);
+      border-color: var(--primary);
+    }
+
+    .card-bump {
+      background: rgba(245, 158, 11, 0.08);
+      border-color: rgba(245, 158, 11, 0.35);
+    }
+
+    .card-bump:hover {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: var(--amber);
+    }
+
+    /* ── 500M PROXIMITY & ROAD CONDITION RADAR ── */
+    .radar-dist-btn {
+      background: #0f172a;
+      border: 1px solid #334155;
+      color: #94a3b8;
+      padding: 0.28rem 0.65rem;
+      border-radius: 6px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .radar-dist-btn:hover {
+      border-color: #64748b;
+      color: #ffffff;
+    }
+
+    .radar-dist-btn.active {
+      background: rgba(6, 182, 212, 0.2);
+      border-color: #06b6d4;
+      color: #22d3ee;
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.3);
+    }
+
+    .radar-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 0.55rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .radar-btn {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 0.65rem 0.8rem;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: flex-start;
+      gap: 0.6rem;
+      transition: all 0.15s ease;
+    }
+
+    .radar-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+    }
+
+    .radar-btn-school {
+      border-color: rgba(16, 185, 129, 0.35);
+      background: rgba(16, 185, 129, 0.06);
+    }
+
+    .radar-btn-school:hover {
+      border-color: #10b981;
+      background: rgba(16, 185, 129, 0.15);
+    }
+
+    .radar-btn-pothole {
+      border-color: rgba(245, 158, 11, 0.35);
+      background: rgba(245, 158, 11, 0.06);
+    }
+
+    .radar-btn-pothole:hover {
+      border-color: #f59e0b;
+      background: rgba(245, 158, 11, 0.15);
+    }
+
+    .radar-btn-traffic {
+      border-color: rgba(244, 63, 94, 0.35);
+      background: rgba(244, 63, 94, 0.06);
+    }
+
+    .radar-btn-traffic:hover {
+      border-color: #f43f5e;
+      background: rgba(244, 63, 94, 0.15);
+    }
+
+    .radar-btn-deadzone {
+      border-color: rgba(6, 182, 212, 0.35);
+      background: rgba(6, 182, 212, 0.06);
+    }
+
+    .radar-btn-deadzone:hover {
+      border-color: #06b6d4;
+      background: rgba(6, 182, 212, 0.15);
+    }
+
+    .radar-btn-hosp {
+      border-color: rgba(168, 85, 247, 0.35);
+      background: rgba(168, 85, 247, 0.06);
+    }
+
+    .radar-btn-hosp:hover {
+      border-color: #a855f7;
+      background: rgba(168, 85, 247, 0.15);
+    }
+
+    .radar-monitor-box {
+      background: #060a14;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 0.55rem 0.75rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.7rem;
+    }
+
+    /* ── QUICK CHIPS ── */
+    .chips-row {
+      display: flex;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 0.5rem;
+    }
+
+    .chips-label {
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .chip {
+      background: #1e293b;
+      color: #94a3b8;
+      border: 1px solid #334155;
+      padding: 0.25rem 0.6rem;
+      border-radius: 9999px;
+      font-size: 0.72rem;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+
+    .chip:hover {
+      background: #334155;
+      color: #ffffff;
+      border-color: #475569;
+    }
+
+    /* ── TOAST ── */
+    #toast {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      background: #111827;
+      border: 1px solid #3b82f6;
+      color: #ffffff;
+      padding: 0.65rem 1rem;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: all 0.2s ease;
+      z-index: 9999;
+      pointer-events: none;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="container">
+
+    <!-- HEADER -->
+    <header>
+      <div class="brand">
+        <div class="brand-icon">🎮</div>
+        <div>
+          <h1>SmartDrive Fleet &amp; Driver Remote Studio</h1>
+          <p>Full Telemetry Puppet Control for Any Driver &amp; Fleet Asset</p>
+        </div>
+      </div>
+      <div id="connPill" class="status-pill">
+        <span class="status-dot"></span>
+        <span id="connText">GATEWAY ACTIVE • 20HZ</span>
+      </div>
+    </header>
+
+    <!-- ACTIVE TARGET DRIVER BAR -->
+    <div class="target-bar">
+      <div class="target-meta">
+        <span class="target-label">Controlled Target Driver:</span>
+        <div id="driverBadge" class="driver-badge">🛵 Ananya Rao (KA-19-SC-4401)</div>
+      </div>
+      <div style="display: flex; gap: 0.4rem; align-items: center;">
+        <button class="btn-sync" onclick="loadAccounts()" title="Refresh database drivers">🔄 Sync DB</button>
+        <button class="btn-sync" onclick="resetAll()" title="Reset current speed to 0">Reset (0 km/h)</button>
+      </div>
+    </div>
+
+    <!-- 0. UNIFIED DRIVER SELECTOR SECTION -->
+    <div class="card" style="border-color: rgba(59, 130, 246, 0.4); background: #0c1222;">
+      <div class="card-header" style="margin-bottom: 0.4rem;">
+        <div class="card-title">
+          <span>🚗</span>
+          <span>Select Driver (Click Any Button or Card Below)</span>
+        </div>
+        <div style="display: flex; gap: 0.4rem;">
+          <button id="btnFleetRun" class="btn-primary"
+            style="background: #10b981; font-size: 0.72rem; padding: 0.35rem 0.75rem;" onclick="toggleFleetMovement()">
+            <span id="fleetRunIcon">🚀</span> <span id="fleetRunText">Run All 5 Fleet Live</span>
+          </button>
+          <button class="btn-sync" onclick="resetFleetPositions()" title="Spread positions across Puttur taluk">📍
+            Spread</button>
+        </div>
+      </div>
+
+      <!-- Quick-Select Driver Buttons (One-Click Selection!) -->
+      <div style="font-size: 0.7rem; color: #94a3b8; margin-bottom: 0.3rem;">⚡ Quick Driver Selector:</div>
+      <div class="pills-container" id="driverPillsRow">
+        <button class="pill-btn active" id="pill-DRV-SCOOT-01" onclick="focusDriver('DRV-SCOOT-01')">🛵 Ananya
+          (Scooter)</button>
+        <button class="pill-btn" id="pill-DRV-CAB-04" onclick="focusDriver('DRV-CAB-04')">🚗 Rafiq (Cab)</button>
+        <button class="pill-btn" id="pill-DRV-VAN-05" onclick="focusDriver('DRV-VAN-05')">🚚 Suresh (Van)</button>
+        <button class="pill-btn" id="pill-DRV-BIKE-02" onclick="focusDriver('DRV-BIKE-02')">🏍️ Karthik (Bike)</button>
+        <button class="pill-btn" id="pill-DRV-AUTO-03" onclick="focusDriver('DRV-AUTO-03')">🛺 Ganesh (Auto)</button>
+        <button class="pill-btn pill-pranav" id="pill-pranav"
+          onclick="focusDriver('02e99b5d-0426-4b32-951c-363bc0b9db9d')">👤 Pranav (Activa)</button>
+        <button class="pill-btn" id="pill-ALL_CLIENTS" onclick="focusDriver('ALL_CLIENTS')">📱 Phone</button>
+      </div>
+
+      <!-- Dropdown Quick Selector -->
+      <div style="margin: 0.6rem 0; display: flex; gap: 0.5rem; align-items: center;">
+        <label style="font-size: 0.72rem; color: #cbd5e1; font-weight: 700; white-space: nowrap;">Or Select via
+          Dropdown:</label>
+        <select id="driverSelectDropdown" class="select-input" style="flex: 1;" onchange="focusDriver(this.value)">
+          <!-- Populated dynamically -->
+        </select>
+      </div>
+
+      <!-- Driver Cards Grid -->
+      <div class="fleet-card-container" id="fleetGrid">
+        <!-- Rendered dynamically by JavaScript -->
+      </div>
+    </div>
+
+    <!-- 1. LIVE ACTIVE CONSIGNMENT & ORDER LIFECYCLE (ACCEPT / REJECT / DELIVER) -->
+    <div class="card" style="border-color: rgba(16, 185, 129, 0.4); background: #081a17;">
+      <div class="card-header" style="margin-bottom: 0.6rem;">
+        <div class="card-title">
+          <span>📦</span>
+          <span>Order Lifecycle: Dispatch, Accept, Cancel &amp; Deliver</span>
+        </div>
+        <span id="orderStatusBadge" class="badge-subtle"
+          style="background: rgba(16, 185, 129, 0.2); color: #34d399; border-color: rgba(16, 185, 129, 0.4);">
+          ORDER ACTIVE
+        </span>
+      </div>
+
+      <!-- Live Order Info Display -->
+      <div
+        style="background: #062b24; border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; padding: 0.75rem; margin-bottom: 0.75rem; font-size: 0.74rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.3rem;">
+          <span style="color: #6ee7b7; font-weight: 800;" id="orderIdText">ORD-SCOOT-201</span>
+          <span style="color: #facc15; font-weight: 800;" id="orderAmountText">₹180 Payout</span>
+        </div>
+        <div style="color: #ffffff; font-weight: 700; margin-bottom: 0.35rem;" id="orderItemsText">
+          🏥 Urgent Medical Pathology Specimens &amp; Emergency Rx
+        </div>
+        <div style="color: #94a3b8; font-size: 0.68rem; display: flex; flex-direction: column; gap: 0.15rem;">
+          <div><strong style="color: #38bdf8;">From:</strong> <span id="orderFromText">Puttur Government Hospital, Main
+              Road</span></div>
+          <div><strong style="color: #f43f5e;">To:</strong> <span id="orderToText">Vivekananda Health Diagnostics Lab,
+              Nehru Nagar</span></div>
+        </div>
+      </div>
+
+      <!-- Order Lifecycle Actions Grid -->
+      <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.45rem;">
+        <button class="btn-primary" style="background: #2563eb; padding: 0.55rem 0.3rem; font-size: 0.72rem;"
+          onclick="dispatchNewOrder()" title="Assign a fresh delivery mission to this driver">
+          <span>🚚 Dispatch</span>
+        </button>
+        <button class="btn-primary" style="background: #059669; padding: 0.55rem 0.3rem; font-size: 0.72rem;"
+          onclick="acceptCurrentOrder()" title="Driver accepts consignment">
+          <span>✅ Accept</span>
+        </button>
+        <button class="btn-primary" style="background: #dc2626; padding: 0.55rem 0.3rem; font-size: 0.72rem;"
+          onclick="cancelCurrentOrder()" title="Driver rejects or cancels consignment">
+          <span>❌ Reject</span>
+        </button>
+        <button class="btn-primary" style="background: #7c3aed; padding: 0.55rem 0.3rem; font-size: 0.72rem;"
+          onclick="completeCurrentOrder()" title="Mark consignment safely delivered">
+          <span>🎉 Deliver</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 2. SPEEDOMETER DIAL & THROTTLE PUPPET -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">
+          <span>⚡</span>
+          <span>Speedometer Dial &amp; Throttle Puppet</span>
+        </div>
+        <div class="score-box">
+          <span>Safety Score: </span>
+          <span id="scoreVal">98%</span>
+        </div>
+      </div>
+
+      <div class="speed-top">
+        <div class="speed-big">
+          <span id="speedVal">42</span>
+          <span class="speed-unit">KM / H</span>
+        </div>
+      </div>
+
+      <div class="slider-box">
+        <input type="range" id="speedSlider" class="range-slider" min="0" max="120" value="42"
+          oninput="setSpeed(this.value)">
+      </div>
+
+      <div class="presets-row">
+        <button class="btn-preset" onclick="setSpeed(0)">Stop (0)</button>
+        <button class="btn-preset" onclick="setSpeed(25)">School (25)</button>
+        <button class="btn-preset" onclick="setSpeed(45)">City (45)</button>
+        <button class="btn-preset" onclick="setSpeed(75)">Highway (75)</button>
+        <button class="btn-preset" onclick="setSpeed(95)">Overspeed (95)</button>
+      </div>
+    </div>
+
+    <!-- 3. DRIVING INFRACTIONS & KINEMATICS -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">
+          <span>🛑</span>
+          <span>Driving Violations &amp; Kinematic Triggers</span>
+        </div>
+        <span class="badge-subtle">Sensory Feedback</span>
+      </div>
+
+      <div class="grid-2x2">
+        <button class="btn-card card-brake" onclick="triggerHarshBrake()">
+          <span class="btn-card-icon">🛑</span>
+          <div class="btn-card-text">
+            <h4>Harsh Brake</h4>
+            <p>-1.15G deceleration surge</p>
+          </div>
+        </button>
+
+        <button class="btn-card card-accel" onclick="triggerRapidLaunch()">
+          <span class="btn-card-icon">🚀</span>
+          <div class="btn-card-text">
+            <h4>Rapid Launch</h4>
+            <p>+1.05G acceleration launch</p>
+          </div>
+        </button>
+
+        <button class="btn-card" onclick="triggerSwerve(-0.85)">
+          <span class="btn-card-icon">↩️</span>
+          <div class="btn-card-text">
+            <h4>Sharp Swerve</h4>
+            <p>-0.85G cornering warning</p>
+          </div>
+        </button>
+
+        <button class="btn-card card-bump" onclick="triggerBump()">
+          <span class="btn-card-icon">🕳️</span>
+          <div class="btn-card-text">
+            <h4>Pothole Impact</h4>
+            <p>+16.5 m/s² vertical shockwave</p>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <!-- 4. 500M PROXIMITY & ROAD CONDITION RADAR -->
+    <div class="card" style="border-color: rgba(6, 182, 212, 0.4); background: #081524;">
+      <div class="card-header">
+        <div class="card-title">
+          <span>📡</span>
+          <span>500m Road Hazard &amp; Proximity Radar</span>
+        </div>
+        <div style="display: flex; gap: 0.4rem; align-items: center;">
+          <span id="radarScanBadge" class="badge-subtle"
+            style="color: #06b6d4; border-color: rgba(6, 182, 212, 0.4); background: rgba(6, 182, 212, 0.08);">
+            <span
+              style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #06b6d4; margin-right: 4px; box-shadow: 0 0 8px #06b6d4;"></span>AUTO-RADAR:
+            ACTIVE (500m)
+          </span>
+        </div>
+      </div>
+
+      <div style="font-size: 0.72rem; color: #94a3b8; margin-bottom: 0.5rem; line-height: 1.4;">
+        Automatically notifies the driver when approaching within <strong style="color: #38bdf8;">500 meters</strong> of
+        school safety zones, potholes, speed humps, and traffic bottlenecks based on real-time vehicle GPS coordinates
+        and road condition models.
+      </div>
+
+      <!-- Distance Threshold Selector -->
+      <div
+        style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.75rem; flex-wrap: wrap; background: rgba(15, 23, 42, 0.7); padding: 0.4rem 0.65rem; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.06);">
+        <span style="font-size: 0.72rem; font-weight: 700; color: #cbd5e1;">Alert Distance Boundary:</span>
+        <div style="display: flex; gap: 0.35rem;">
+          <button class="radar-dist-btn active" id="distBtn500" onclick="setRadarDistance(500)">500m (Standard)</button>
+          <button class="radar-dist-btn" id="distBtn300" onclick="setRadarDistance(300)">300m (Imminent)</button>
+          <button class="radar-dist-btn" id="distBtn100" onclick="setRadarDistance(100)">100m (Arrival)</button>
+        </div>
+      </div>
+
+      <!-- Quick Mock Scenario Buttons -->
+      <div class="radar-grid">
+        <button class="radar-btn radar-btn-school" onclick="triggerManualRadar('SCHOOL_ZONE')">
+          <span style="font-size: 1.3rem;">🎒</span>
+          <div style="flex: 1;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <h4 style="font-size: 0.76rem; font-weight: 800; color: #34d399; margin: 0;">School Zone Ahead</h4>
+              <span
+                style="font-size: 0.62rem; font-weight: 900; background: rgba(16, 185, 129, 0.2); color: #34d399; padding: 1px 5px; border-radius: 4px; border: 1px solid rgba(16, 185, 129, 0.4);">25
+                KM/H</span>
+            </div>
+            <p style="font-size: 0.67rem; color: #94a3b8; margin: 2px 0 0 0;">500m ahead · VCET &amp; Philomena Campus
+            </p>
+          </div>
+        </button>
+
+        <button class="radar-btn radar-btn-pothole" onclick="triggerManualRadar('POTHOLE')">
+          <span style="font-size: 1.3rem;">🕳️</span>
+          <div style="flex: 1;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <h4 style="font-size: 0.76rem; font-weight: 800; color: #fbbf24; margin: 0;">Severe Pothole Hazard</h4>
+              <span
+                style="font-size: 0.62rem; font-weight: 900; background: rgba(245, 158, 11, 0.2); color: #fbbf24; padding: 1px 5px; border-radius: 4px; border: 1px solid rgba(245, 158, 11, 0.4);">SHOCKWAVE</span>
+            </div>
+            <p style="font-size: 0.67rem; color: #94a3b8; margin: 2px 0 0 0;">500m ahead · Darbe Commercial Crater</p>
+          </div>
+        </button>
+
+        <button class="radar-btn radar-btn-traffic" onclick="triggerManualRadar('TRAFFIC_JAM')">
+          <span style="font-size: 1.3rem;">🚦</span>
+          <div style="flex: 1;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <h4 style="font-size: 0.76rem; font-weight: 800; color: #fb7185; margin: 0;">Heavy Traffic Congestion</h4>
+              <span
+                style="font-size: 0.62rem; font-weight: 900; background: rgba(244, 63, 94, 0.2); color: #fb7185; padding: 1px 5px; border-radius: 4px; border: 1px solid rgba(244, 63, 94, 0.4);">+15m
+                DELAY</span>
+            </div>
+            <p style="font-size: 0.67rem; color: #94a3b8; margin: 2px 0 0 0;">500m ahead · 15 km/h Highway Bottleneck
+            </p>
+          </div>
+        </button>
+
+        <button class="radar-btn radar-btn-deadzone" onclick="triggerManualRadar('DEAD_ZONE')">
+          <span style="font-size: 1.3rem;">📡</span>
+          <div style="flex: 1;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <h4 style="font-size: 0.76rem; font-weight: 800; color: #38bdf8; margin: 0;">Ghat Cellular Dead Zone</h4>
+              <span
+                style="font-size: 0.62rem; font-weight: 900; background: rgba(6, 182, 212, 0.2); color: #38bdf8; padding: 1px 5px; border-radius: 4px; border: 1px solid rgba(6, 182, 212, 0.4);">BUFFER
+                ON</span>
+            </div>
+            <p style="font-size: 0.67rem; color: #94a3b8; margin: 2px 0 0 0;">500m ahead · Shanthigodu Mobile Drop</p>
+          </div>
+        </button>
+
+        <button class="radar-btn radar-btn-hosp" onclick="triggerManualRadar('HOSPITAL_ZONE')">
+          <span style="font-size: 1.3rem;">🏥</span>
+          <div style="flex: 1;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <h4 style="font-size: 0.76rem; font-weight: 800; color: #c084fc; margin: 0;">Hospital Silence Zone</h4>
+              <span
+                style="font-size: 0.62rem; font-weight: 900; background: rgba(168, 85, 247, 0.2); color: #c084fc; padding: 1px 5px; border-radius: 4px; border: 1px solid rgba(168, 85, 247, 0.4);">NO
+                HONK</span>
+            </div>
+            <p style="font-size: 0.67rem; color: #94a3b8; margin: 2px 0 0 0;">500m ahead · Puttur Govt Hospital Axis</p>
+          </div>
+        </button>
+
+        <button class="radar-btn" style="border-color: rgba(245, 158, 11, 0.35); background: rgba(245, 158, 11, 0.06);"
+          onclick="triggerManualRadar('SPEED_HUMP')">
+          <span style="font-size: 1.3rem;">🛑</span>
+          <div style="flex: 1;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <h4 style="font-size: 0.76rem; font-weight: 800; color: #fbbf24; margin: 0;">High Speed Breaker</h4>
+              <span
+                style="font-size: 0.62rem; font-weight: 900; background: rgba(245, 158, 11, 0.2); color: #fbbf24; padding: 1px 5px; border-radius: 4px; border: 1px solid rgba(245, 158, 11, 0.4);">20
+                KM/H</span>
+            </div>
+            <p style="font-size: 0.67rem; color: #94a3b8; margin: 2px 0 0 0;">500m ahead · Main Market Speed Ramp</p>
+          </div>
+        </button>
+      </div>
+
+      <!-- Autonomous Proximity Radar Monitor & Toggle -->
+      <div style="border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 0.65rem;">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.45rem;">
+          <div style="display: flex; align-items: center; gap: 0.4rem;">
+            <span style="font-size: 0.8rem;">⚡</span>
+            <span
+              style="font-size: 0.72rem; font-weight: 800; color: #f8fafc; text-transform: uppercase; letter-spacing: 0.5px;">Live
+              GPS Proximity Scanner</span>
+          </div>
+          <button id="btnAutoRadarToggle" onclick="toggleAutoRadar()"
+            style="background: rgba(16, 185, 129, 0.2); border: 1px solid #10b981; color: #34d399; font-size: 0.68rem; font-weight: 800; padding: 0.25rem 0.65rem; border-radius: 6px; cursor: pointer; transition: all 0.15s;">
+            ⚡ AUTO-RADAR: ON
+          </button>
+        </div>
+
+        <div class="radar-monitor-box" id="radarLiveMonitor">
+          <div style="color: #38bdf8; margin-bottom: 0.3rem; display: flex; justify-content: space-between;">
+            <span>SCAN TARGET: <span id="radarTargetDriverLabel" style="color: #fff; font-weight: 700;">Ananya
+                Rao</span></span>
+            <span id="radarScanStatusText" style="color: #34d399;">● SCANNING 20Hz</span>
+          </div>
+          <div id="radarHazardFeed"
+            style="display: flex; flex-direction: column; gap: 0.25rem; max-height: 110px; overflow-y: auto;">
+            <!-- Populated dynamically via JS -->
+            <div style="color: #94a3b8;">Scanning road conditions within 500m radius...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. EMERGENCY SOS & COLLISION CRASH -->
+    <div class="card" style="border-color: rgba(239, 68, 68, 0.4); background: #1a0f12;">
+      <div class="card-header">
+        <div class="card-title">
+          <span>🚨</span>
+          <span>Emergency Collision Crash &amp; Driver SOS Beacons</span>
+        </div>
+        <span class="badge-subtle" style="color: #ef4444; border-color: rgba(239, 68, 68, 0.3);">Emergency</span>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 0.55rem;">
+        <button class="btn-primary"
+          style="background: linear-gradient(135deg, #b91c1c 0%, #7f1d1d 100%); border: 1px solid #ef4444; padding: 0.85rem; font-size: 0.84rem; font-weight: 800;"
+          onclick="triggerCrashSOS()">
+          <span>💥</span>
+          <span>TRIGGER 5.2G COLLISION CRASH SOS (LOUD SIREN + 10s COUNTDOWN)</span>
+        </button>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.45rem;">
+          <button class="btn-primary" style="background: #991b1b; font-size: 0.74rem; padding: 0.55rem;"
+            onclick="triggerManualSOS()">
+            <span>🆘 Driver SOS Beacon</span>
+          </button>
+          <button class="btn-primary" style="background: #10b981; font-size: 0.74rem; padding: 0.55rem;"
+            onclick="resolveEmergency()">
+            <span>✅ Mark Driver Safe</span>
+          </button>
+          <button class="btn-primary" style="background: #374151; font-size: 0.74rem; padding: 0.55rem;"
+            onclick="triggerCall()">
+            <span>📞 Ring Intercom</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. CELLULAR DEAD ZONE & OFFLINE BUFFER -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">
+          <span>📵</span>
+          <span>Western Ghats Cellular Dead Zone Simulator</span>
+        </div>
+        <span class="badge-subtle" style="color: #f59e0b; border-color: rgba(245, 158, 11, 0.3);">Offline Sync</span>
+      </div>
+      <div style="font-size: 0.72rem; color: #94a3b8; margin-bottom: 0.6rem; line-height: 1.4;">
+        Simulates driver driving into a Western Ghats dead zone. Points buffer locally and burst-sync on reconnect.
+      </div>
+      <button id="btnDeadZone" class="btn-primary" style="background: #f59e0b; width: 100%;" onclick="toggleDeadZone()">
+        <span id="deadZoneIcon">📵</span> <span id="deadZoneText">Enter Cellular Dead Zone (Offline)</span>
+      </button>
+    </div>
+
+    <!-- 6. IN-CABIN SPOKEN VOICE (TTS) -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">
+          <span>🔊</span>
+          <span>In-Cabin Spoken Voice (Speaks on Mobile Phone via TTS)</span>
+        </div>
+        <span class="badge-subtle">Voice Audio</span>
+      </div>
+      <div style="display: flex; gap: 0.5rem; margin-bottom: 0.6rem;">
+        <input type="text" id="voiceMsg" class="text-input" style="flex: 1;"
+          placeholder="Type any sentence to speak aloud on driver phone..."
+          value="Caution: School zone ahead, maintain speed below 25 km/h">
+        <button class="btn-primary" onclick="sendVoice()">
+          <span>📢 Speak Voice</span>
+        </button>
+      </div>
+      <div class="chips-row">
+        <span class="chips-label">Quick Voice Presets:</span>
+        <span class="chip" onclick="setAndSendVoice('Caution: School zone ahead, maintain speed below 25 km/h')">🏫
+          School Zone</span>
+        <span class="chip" onclick="setAndSendVoice('Caution: Sharp hairpin curve ahead, slow down immediately')">⚠️
+          Sharp Curve</span>
+        <span class="chip" onclick="setAndSendVoice('Road surface slippery, maintain safe following distance')">🌧️
+          Slippery Road</span>
+        <span class="chip" onclick="setAndSendVoice('Emergency ambulance approaching from behind, give way')">🚑
+          Ambulance Alert</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast">
+    <span id="toastIcon">⚡</span>
+    <span id="toastMsg">Command sent</span>
+  </div>
+
+  <script>
+    /* ─────────────────────────────────────────────────────────────────────────────
+       WEB AUDIO SYNTHESIZER (100% FAIL-SAFE & NON-BLOCKING)
+       ───────────────────────────────────────────────────────────────────────────── */
+    let audioCtx = null;
+    function getAudioCtx() {
+      try {
+        if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => { });
+        }
+        return audioCtx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function playTone(freq, type, duration, vol) {
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        type = type || 'sine';
+        duration = duration || 0.15;
+        vol = vol || 0.15;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        gain.gain.setValueAtTime(vol, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + duration);
+      } catch (e) { }
+    }
+
+    function playSiren() {
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(800, now);
+        osc.frequency.linearRampToValueAtTime(400, now + 0.2);
+        osc.frequency.linearRampToValueAtTime(800, now + 0.4);
+        osc.frequency.linearRampToValueAtTime(400, now + 0.6);
+        gain.gain.setValueAtTime(0.3, now);
+        gain.gain.linearRampToValueAtTime(0.01, now + 0.8);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.8);
+      } catch (e) { }
+    }
+
+    /* ─────────────────────────────────────────────────────────────────────────────
+       STATE & ACTIVE FLEET DATA (PRE-INITIALIZED + DYNAMICALLY POPULATED)
+       ───────────────────────────────────────────────────────────────────────────── */
+    let socket = null;
+    let targetDriverId = 'DRV-SCOOT-01';
+    let targetDriverName = 'Ananya Rao';
+    let targetPlate = 'KA-19-SC-4401';
+    let targetVehicle = 'Ather 450X Electric';
+    let targetRole = 'scooter';
+    let speed = 42;
+    let score = 98;
+    let isDeadZoneActive = false;
+
+    // ACTIVE ORDER FOR CURRENT TARGET
+    let currentOrder = {
+      id: 'ORD-SCOOT-201',
+      items: '🏥 Urgent Medical Pathology Specimens & Emergency Rx',
+      from: 'Puttur Government Hospital, Main Road',
+      to: 'Vivekananda Health Diagnostics Lab, Nehru Nagar',
+      amount: 180,
+      destLat: 12.7530,
+      destLng: 75.1950,
+      status: 'IN_TRANSIT'
+    };
+
+    // ACTIVE FLEET: The exact active commercial fleet + registered drivers active on the map
+    let activeFleet = [
+      {
+        id: 'DRV-SCOOT-01',
+        name: 'Ananya Rao',
+        role: 'scooter',
+        vehicle: 'Ather 450X Electric',
+        plate: 'KA-19-SC-4401',
+        icon: '🛵',
+        lat: 12.7780,
+        lng: 75.2040,
+        speed: 34,
+        score: 98,
+        status: 'safe',
+        orderId: 'ORD-SCOOT-201',
+        orderItems: '🏥 Urgent Medical Pathology Specimens & Emergency Rx',
+        deliveryFrom: 'Puttur Government Hospital, Main Road',
+        deliveryTo: 'Vivekananda Health Diagnostics Lab, Nehru Nagar',
+        orderAmount: 180,
+        destLat: 12.7530,
+        destLng: 75.1950
+      },
+      {
+        id: 'DRV-CAB-04',
+        name: 'Mohammed Rafiq',
+        role: 'car',
+        vehicle: 'Maruti Suzuki Dzire',
+        plate: 'KA-19-CB-5541',
+        icon: '🚗',
+        lat: 12.8250,
+        lng: 75.2150,
+        speed: 52,
+        score: 92,
+        status: 'safe',
+        orderId: 'ORD-CAB-554',
+        orderItems: '💼 High-Court Legal Brief & Priority Bank Transit Vault',
+        deliveryFrom: 'State Highway Terminal, Uppinangady Cross',
+        deliveryTo: 'Puttur Taluk Administrative Complex',
+        orderAmount: 350,
+        destLat: 12.7680,
+        destLng: 75.2040
+      },
+      {
+        id: 'DRV-VAN-05',
+        name: 'Suresh Nayak',
+        role: 'truck',
+        vehicle: 'Tata Ace EV Mini Truck',
+        plate: 'KA-19-VN-9002',
+        icon: '🚚',
+        lat: 12.7200,
+        lng: 75.2250,
+        speed: 38,
+        score: 96,
+        status: 'safe',
+        orderId: 'ORD-VAN-103',
+        orderItems: '🚛 Cold-Chain Agricultural Produce & Organic Dairy (480 kg)',
+        deliveryFrom: 'Sampya Agro-Industrial Hub, Kemminje Link',
+        deliveryTo: 'Darbe Wholesale Distribution Center',
+        orderAmount: 620,
+        destLat: 12.7640,
+        destLng: 75.1980
+      },
+      {
+        id: 'DRV-BIKE-02',
+        name: 'Karthik Shetty',
+        role: 'bike',
+        vehicle: 'Bajaj Pulsar NS200',
+        plate: 'KA-19-BK-8822',
+        icon: '🏍️',
+        lat: 12.7680,
+        lng: 75.2650,
+        speed: 46,
+        score: 95,
+        status: 'safe',
+        orderId: 'ORD-BIKE-409',
+        orderItems: '⚡ Express Tech Lab Sensors & Urgent Courier Parcel',
+        deliveryFrom: 'Narimogru Express Hub, Shanthigodu Link',
+        deliveryTo: 'Vivekananda College Campus Main Gate Block-A',
+        orderAmount: 140,
+        destLat: 12.7749,
+        destLng: 75.2023
+      },
+      {
+        id: 'DRV-AUTO-03',
+        name: 'Ganesh Poojary',
+        role: 'auto',
+        vehicle: 'Bajaj RE 3-Wheeler',
+        plate: 'KA-19-AR-1008',
+        icon: '🛺',
+        lat: 12.7550,
+        lng: 75.1450,
+        speed: 36,
+        score: 100,
+        status: 'safe',
+        orderId: 'ORD-AUTO-920',
+        orderItems: '📦 Industrial Spare Hardware & Electronic Consignments',
+        deliveryFrom: 'Mudnur Industrial Freight Junction, Kula Cross',
+        deliveryTo: 'Puttur Central KSRTC Bus Stand Cargo Depot',
+        orderAmount: 220,
+        destLat: 12.7620,
+        destLng: 75.2080
+      },
+      {
+        id: '02e99b5d-0426-4b32-951c-363bc0b9db9d',
+        name: 'Pranav',
+        role: 'scooter',
+        vehicle: 'Honda Activa 6G',
+        plate: 'KA-19-PT-2026',
+        icon: '👤',
+        lat: 12.7749,
+        lng: 75.2023,
+        speed: 35,
+        score: 100,
+        status: 'safe',
+        orderId: 'ORD-PRANAV-881',
+        orderItems: '📦 Swadeshi High-Speed Express Consignment',
+        deliveryFrom: 'Puttur Taluk KSRTC Cargo Terminal',
+        deliveryTo: 'VCET Campus Data Science Engineering Block',
+        orderAmount: 220,
+        destLat: 12.7810,
+        destLng: 75.1849,
+        isRegistered: true
+      }
+    ];
+
+    /* ─────────────────────────────────────────────────────────────────────────────
+       RENDER ALL CONTROLS (PILLS, DROPDOWN, AND FLEET CARDS)
+       ───────────────────────────────────────────────────────────────────────────── */
+    function renderFleetControls() {
+      const pillsContainer = document.getElementById('driverPillsRow');
+      const dropdown = document.getElementById('driverSelectDropdown');
+      const gridContainer = document.getElementById('fleetGrid');
+
+      let pillsHtml = '';
+      let optionsHtml = '';
+      let cardsHtml = '';
+
+      // 1. Render all active drivers
+      activeFleet.forEach(veh => {
+        const isPopped = (veh.id === targetDriverId) ||
+          (targetDriverId.toLowerCase().includes('pranav') && veh.name.toLowerCase().includes('pranav'));
+        const shortName = veh.name.split(' ')[0];
+
+        // Quick Pill
+        pillsHtml += `
+          <button class="pill-btn ${isPopped ? 'active' : ''} ${veh.isRegistered ? 'pill-pranav' : ''}" 
+                  id="pill-${veh.id}" 
+                  onclick="focusDriver('${veh.id}')">
+            ${veh.icon} ${shortName} (${veh.role})
+          </button>
+        `;
+
+        // Dropdown Option
+        optionsHtml += `
+          <option value="${veh.id}" ${isPopped ? 'selected' : ''}>
+            ${veh.icon} ${veh.name} (${veh.plate}) - ${veh.speed} km/h
+          </option>
+        `;
+
+        // Rich Card
+        cardsHtml += `
+          <div class="fleet-card ${isPopped ? 'popped' : ''} ${veh.isRegistered ? 'card-pranav' : ''}" 
+               id="card-${veh.id}" 
+               onclick="focusDriver('${veh.id}')">
+            <span class="fleet-badge-active">TARGET POPPED</span>
+            <div class="fleet-header">
+              <span class="fleet-icon">${veh.icon}</span>
+              <div style="overflow: hidden; width: 100%;">
+                <div class="fleet-name" style="${veh.isRegistered ? 'color: #c4b5fd;' : ''}">${veh.name}</div>
+                <div class="fleet-vehicle">${veh.vehicle} • ${veh.plate}</div>
+              </div>
+            </div>
+            <div class="fleet-stats">
+              <span>Status: <strong style="color: ${veh.status === 'emergency' ? '#ef4444' : '#10b981'};">${(veh.status || 'ONLINE').toUpperCase()}</strong></span>
+              <span>Speed: <span class="fleet-speed-val" id="speed-label-${veh.id}">${veh.speed || 0} km/h</span></span>
+            </div>
+            <div style="font-size: 0.66rem; color: #34d399; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px;">
+              ${veh.orderItems || 'No Active Parcel'}
+            </div>
+            <div class="btn-select-card">${isPopped ? 'ACTIVE TARGET' : 'SELECT DRIVER'}</div>
+          </div>
+        `;
+      });
+
+      // 2. All Connected Phones broadcast target
+      const isMobilePopped = targetDriverId === 'ALL_CLIENTS' || targetDriverId === 'mobile-driver';
+      pillsHtml += `
+        <button class="pill-btn ${isMobilePopped ? 'active' : ''}" 
+                id="pill-ALL_CLIENTS" 
+                onclick="focusDriver('ALL_CLIENTS')">
+          📱 All Phones
+        </button>
+      `;
+
+      optionsHtml += `
+        <option value="ALL_CLIENTS" ${isMobilePopped ? 'selected' : ''}>
+          📱 All Connected Mobile Devices (Global Broadcast)
+        </option>
+      `;
+
+      cardsHtml += `
+        <div class="fleet-card ${isMobilePopped ? 'popped' : ''}" 
+             id="card-ALL_CLIENTS" 
+             onclick="focusDriver('ALL_CLIENTS')">
+          <span class="fleet-badge-active">TARGET POPPED</span>
+          <div class="fleet-header">
+            <span class="fleet-icon">📱</span>
+            <div style="overflow: hidden; width: 100%;">
+              <div class="fleet-name">All Connected Phones</div>
+              <div class="fleet-vehicle">Flutter Terminal / Port 5174</div>
+            </div>
+          </div>
+          <div class="fleet-stats">
+            <span>Broadcast: <strong style="color: #60a5fa;">GLOBAL</strong></span>
+            <span>Speed: <span class="fleet-speed-val">${speed} km/h</span></span>
+          </div>
+          <div class="btn-select-card">${isMobilePopped ? 'ACTIVE TARGET' : 'SELECT TARGET'}</div>
+        </div>
+      `;
+
+      if (pillsContainer) pillsContainer.innerHTML = pillsHtml;
+      if (dropdown) dropdown.innerHTML = optionsHtml;
+      if (gridContainer) gridContainer.innerHTML = cardsHtml;
+    }
+
+    function syncActiveClasses() {
+      document.querySelectorAll('.pill-btn').forEach(btn => btn.classList.remove('active'));
+      const activePill = document.getElementById('pill-' + targetDriverId) ||
+        (targetDriverId.toLowerCase().includes('pranav') ? document.querySelector('.pill-pranav') : null);
+      if (activePill) activePill.classList.add('active');
+
+      document.querySelectorAll('.fleet-card').forEach(card => card.classList.remove('popped'));
+      const activeCard = document.getElementById('card-' + targetDriverId) ||
+        (targetDriverId.toLowerCase().includes('pranav') ? document.querySelector('.card-pranav') : null);
+      if (activeCard) activeCard.classList.add('popped');
+
+      const dropdown = document.getElementById('driverSelectDropdown');
+      if (dropdown) dropdown.value = targetDriverId;
+    }
+
+    /* ─────────────────────────────────────────────────────────────────────────────
+       UPDATE ORDER UI
+       ───────────────────────────────────────────────────────────────────────────── */
+    function updateOrderUI() {
+      const idEl = document.getElementById('orderIdText');
+      const amtEl = document.getElementById('orderAmountText');
+      const itemsEl = document.getElementById('orderItemsText');
+      const fromEl = document.getElementById('orderFromText');
+      const toEl = document.getElementById('orderToText');
+      const badge = document.getElementById('orderStatusBadge');
+
+      if (!currentOrder || currentOrder.status === 'NONE' || currentOrder.status === 'CANCELLED') {
+        if (idEl) idEl.textContent = 'NO ACTIVE MISSION';
+        if (amtEl) amtEl.textContent = '₹0';
+        if (itemsEl) itemsEl.textContent = 'No consignment currently assigned to ' + targetDriverName;
+        if (fromEl) fromEl.textContent = 'None';
+        if (toEl) toEl.textContent = 'None';
+        if (badge) {
+          badge.textContent = 'NO MISSION';
+          badge.style.background = 'rgba(100, 116, 139, 0.2)';
+          badge.style.color = '#94a3b8';
+          badge.style.borderColor = 'rgba(100, 116, 139, 0.4)';
+        }
+      } else {
+        if (idEl) idEl.textContent = currentOrder.id;
+        if (amtEl) amtEl.textContent = '₹' + currentOrder.amount + ' Payout';
+        if (itemsEl) itemsEl.textContent = currentOrder.items;
+        if (fromEl) fromEl.textContent = currentOrder.from;
+        if (toEl) toEl.textContent = currentOrder.to;
+        if (badge) {
+          badge.textContent = currentOrder.status;
+          badge.style.background = currentOrder.status === 'IN_TRANSIT' ? 'rgba(16, 185, 129, 0.2)' : 'rgba(59, 130, 246, 0.2)';
+          badge.style.color = currentOrder.status === 'IN_TRANSIT' ? '#34d399' : '#60a5fa';
+          badge.style.borderColor = currentOrder.status === 'IN_TRANSIT' ? 'rgba(16, 185, 129, 0.4)' : 'rgba(59, 130, 246, 0.4)';
+        }
+      }
+    }
+
+    /* ─────────────────────────────────────────────────────────────────────────────
+       FOCUS & POP DRIVER (FAILS-SAFE, WORKS FOR ALL DRIVERS)
+       ───────────────────────────────────────────────────────────────────────────── */
+    function focusDriver(driverId) {
+      if (!driverId) return;
+
+      if (driverId === 'ALL_CLIENTS') {
+        targetDriverId = 'ALL_CLIENTS';
+        targetDriverName = 'All Connected Mobile Devices';
+        targetPlate = 'ALL-DEVICES';
+        targetRole = 'mobile';
+        targetVehicle = 'Mobile App Terminals';
+        const badge = document.getElementById('driverBadge');
+        if (badge) badge.textContent = '🌐 All Connected Mobile Devices';
+        playTone(600, 'sine', 0.12, 0.2);
+        showToast('Selected: All Connected Mobile Devices', '📱');
+        syncActiveClasses();
+        return;
+      }
+
+      // Match in activeFleet
+      const cleanId = String(driverId).toLowerCase().trim();
+      const found = activeFleet.find(d =>
+        d.id === driverId ||
+        d.id.toLowerCase() === cleanId ||
+        (cleanId.includes('pranav') && d.name.toLowerCase().includes('pranav'))
+      );
+
+      if (found) {
+        targetDriverId = found.id;
+        targetDriverName = found.name;
+        targetPlate = found.plate;
+        targetVehicle = found.vehicle;
+        targetRole = found.role;
+        speed = found.speed || 35;
+        score = found.score || 100;
+
+        if (found.orderId && found.destLat) {
+          currentOrder = {
+            id: found.orderId,
+            items: found.orderItems,
+            from: found.deliveryFrom,
+            to: found.deliveryTo,
+            amount: found.orderAmount,
+            destLat: found.destLat,
+            destLng: found.destLng,
+            status: 'IN_TRANSIT'
+          };
+        } else {
+          currentOrder = {
+            id: 'ORD-' + Math.floor(100 + Math.random() * 900),
+            items: '⚡ Priority Electronic Consignment & Express Parcel',
+            from: 'Puttur Sector Hub, Darbe',
+            to: 'Vivekananda College Engineering Campus',
+            amount: 220,
+            destLat: 12.7749,
+            destLng: 75.2023,
+            status: 'IN_TRANSIT'
+          };
+          found.orderId = currentOrder.id;
+          found.orderItems = currentOrder.items;
+          found.deliveryFrom = currentOrder.from;
+          found.deliveryTo = currentOrder.to;
+          found.orderAmount = currentOrder.amount;
+          found.destLat = currentOrder.destLat;
+          found.destLng = currentOrder.destLng;
+        }
+
+        updateOrderUI();
+
+        const badge = document.getElementById('driverBadge');
+        if (badge) badge.textContent = found.icon + ' ' + found.name + ' (' + found.plate + ')';
+
+        const slider = document.getElementById('speedSlider');
+        if (slider) slider.value = speed;
+        const spdVal = document.getElementById('speedVal');
+        if (spdVal) spdVal.textContent = speed;
+        const scrVal = document.getElementById('scoreVal');
+        if (scrVal) scrVal.textContent = score + '%';
+
+        playTone(520, 'triangle', 0.1, 0.25);
+        showToast('🎯 Popped Driver: ' + found.name, '🟢');
+        syncActiveClasses();
+
+        // Broadcast driver focus & bring driver online on Admin Map!
+        if (socket && socket.connected) {
+          socket.emit('select_driver_focus', { driverId: found.id, driverName: found.name });
+          socket.emit('driver_focus_select', { driverId: found.id, driverName: found.name });
+
+          socket.emit('gps_update', {
+            driverId: found.id,
+            driverName: found.name,
+            vehiclePlate: found.plate,
+            vehicleType: found.role,
+            vehicleModel: found.vehicle,
+            latitude: found.lat,
+            longitude: found.lng,
+            speed: found.speed,
+            heading: 90,
+            status: found.status || 'safe',
+            destLat: found.destLat,
+            destLng: found.destLng,
+            deliveryFrom: found.deliveryFrom,
+            deliveryTo: found.deliveryTo,
+            orderItems: found.orderItems,
+            orderAmount: found.orderAmount,
+            orderId: found.orderId,
+            activeOrder: currentOrder,
+            isOnline: true,
+            timestamp: new Date().toISOString()
+          });
+        }
+      }
+    }
+
+    /* ─────────────────────────────────────────────────────────────────────────────
+       TELEMETRY CONTROLS (EMIT ACTIONS TO EXACT TARGET DRIVER)
+       ───────────────────────────────────────────────────────────────────────────── */
+    function emitTelemetry() {
+      if (!socket || !socket.connected) return;
+
+      const found = activeFleet.find(f => f.id === targetDriverId);
+      const lat = found ? found.lat : 12.7749;
+      const lng = found ? found.lng : 75.2023;
+      const heading = found ? found.heading || 90 : 90;
+      const driverStatus = isDeadZoneActive ? 'offline' : (found ? found.status : (speed > 0 ? 'safe' : 'idle'));
+
+      const payload = {
+        driverId: targetDriverId === 'ALL_CLIENTS' ? 'mobile-driver' : targetDriverId,
+        driverName: targetDriverName,
+        vehiclePlate: targetPlate,
+        vehicleType: targetRole,
+        vehicleModel: targetVehicle,
+        speed: speed,
+        manualSpeed: speed,
+        safetyScore: score,
+        isOnline: !isDeadZoneActive,
+        status: driverStatus,
+        latitude: lat,
+        longitude: lng,
+        heading: heading,
+        destLat: currentOrder && currentOrder.destLat ? currentOrder.destLat : undefined,
+        destLng: currentOrder && currentOrder.destLng ? currentOrder.destLng : undefined,
+        deliveryFrom: currentOrder && currentOrder.from ? currentOrder.from : undefined,
+        deliveryTo: currentOrder && currentOrder.to ? currentOrder.to : undefined,
+        orderItems: currentOrder && currentOrder.items ? currentOrder.items : undefined,
+        orderAmount: currentOrder && currentOrder.amount ? currentOrder.amount : undefined,
+        orderId: currentOrder && currentOrder.id ? currentOrder.id : undefined,
+        activeOrder: (currentOrder && currentOrder.id && currentOrder.status !== 'NONE' && currentOrder.status !== 'CANCELLED') ? currentOrder : null,
+        timestamp: new Date().toISOString()
+      };
+
+      socket.emit('gps_update', payload);
+      socket.emit('driver_location_update', payload);
+
+      if (targetDriverId === 'ALL_CLIENTS') {
+        socket.emit('gps_update', Object.assign({}, payload, { driverId: 'ALL_CLIENTS' }));
+        socket.emit('driver_location_update', Object.assign({}, payload, { driverId: 'ALL_CLIENTS' }));
+      }
+    }
+
+    function setSpeed(v) {
+      speed = Math.max(0, Math.min(120, parseInt(v) || 0));
+      document.getElementById('speedSlider').value = speed;
+      document.getElementById('speedVal').textContent = speed;
+      playTone(320 + speed * 4, 'sine', 0.08, 0.08);
+
+      const found = activeFleet.find(f => f.id === targetDriverId);
+      if (found) found.speed = speed;
+
+      if (speed >= 80) {
+        showToast('⚠️ Overspeeding violation (' + speed + ' km/h) for ' + targetDriverName, '⚡');
+        if (socket && socket.connected) {
+          socket.emit('rule_violation_alert', {
+            driverId: targetDriverId,
+            driverName: targetDriverName,
+            ruleType: 'OVERSPEEDING',
+            ruleTitle: 'Exceeded Highway Speed Limit (' + speed + ' km/h)',
+            pointsDeducted: 10,
+            scoreDeducted: 4.0,
+            newSafetyScore: Math.max(30, score - 5)
+          });
+        }
+      }
+
+      emitTelemetry();
+    }
+
+    function triggerHarshBrake() {
+      playTone(250, 'sawtooth', 0.35, 0.25);
+      speed = Math.max(0, speed - 30);
+      score = Math.max(20, score - 15);
+      document.getElementById('speedSlider').value = speed;
+      document.getElementById('speedVal').textContent = speed;
+      document.getElementById('scoreVal').textContent = score + '%';
+
+      const found = activeFleet.find(f => f.id === targetDriverId);
+      if (found) { found.speed = speed; found.score = score; }
+
+      showToast('Harsh Brake (-1.15G) sent to ' + targetDriverName, '🛑');
+
+      if (socket && socket.connected) {
+        socket.emit('rule_violation_alert', {
+          driverId: targetDriverId,
+          driverName: targetDriverName,
+          ruleType: 'HARSH_BRAKE',
+          ruleTitle: 'Harsh Braking Infraction (-1.15G)',
+          pointsDeducted: 15,
+          scoreDeducted: 5.0,
+          newSafetyScore: score
+        });
+        socket.emit('admin_voice_broadcast', {
+          driverId: targetDriverId,
+          driverName: targetDriverName,
+          targetDriverId: targetDriverId,
+          targetDriverName: targetDriverName,
+          message: 'Warning to ' + targetDriverName + ': Harsh braking detected! Deceleration surge -1.15G.',
+          priority: 'WARNING',
+          timestamp: new Date().toISOString()
+        });
+      }
+      emitTelemetry();
+    }
+
+    function triggerRapidLaunch() {
+      playTone(550, 'sine', 0.25, 0.2);
+      speed = Math.min(120, speed + 25);
+      document.getElementById('speedSlider').value = speed;
+      document.getElementById('speedVal').textContent = speed;
+
+      const found = activeFleet.find(f => f.id === targetDriverId);
+      if (found) found.speed = speed;
+
+      showToast('Rapid Launch (+1.05G) sent to ' + targetDriverName, '🚀');
+
+      if (socket && socket.connected) {
+        socket.emit('rule_violation_alert', {
+          driverId: targetDriverId,
+          driverName: targetDriverName,
+          ruleType: 'RAPID_ACCEL',
+          ruleTitle: 'Rapid Acceleration Surge (+1.05G)',
+          pointsDeducted: 10,
+          scoreDeducted: 3.0,
+          newSafetyScore: score
+        });
+        socket.emit('admin_voice_broadcast', {
+          driverId: targetDriverId,
+          driverName: targetDriverName,
+          targetDriverId: targetDriverId,
+          targetDriverName: targetDriverName,
+          message: 'Warning to ' + targetDriverName + ': Rapid launch detected! Acceleration surge +1.05G.',
+          priority: 'WARNING',
+          timestamp: new Date().toISOString()
+        });
+      }
+      emitTelemetry();
+    }
+
+    function triggerSwerve(g) {
+      playTone(450, 'triangle', 0.2, 0.15);
+      showToast('Sharp Swerve sent to ' + targetDriverName, '↩️');
+
+      if (socket && socket.connected) {
+        socket.emit('rule_violation_alert', {
+          driverId: targetDriverId,
+          driverName: targetDriverName,
+          ruleType: 'SHARP_TURN',
+          ruleTitle: 'Aggressive Cornering Swerve (-0.85G)',
+          pointsDeducted: 10,
+          scoreDeducted: 3.0,
+          newSafetyScore: score
+        });
+        socket.emit('admin_voice_broadcast', {
+          driverId: targetDriverId,
+          driverName: targetDriverName,
+          targetDriverId: targetDriverId,
+          targetDriverName: targetDriverName,
+          message: 'Warning to ' + targetDriverName + ': Sharp swerve detected! Lateral force exceeded threshold.',
+          priority: 'WARNING',
+          timestamp: new Date().toISOString()
+        });
+      }
+      emitTelemetry();
+    }
+
+    function triggerBump() {
+      playTone(110, 'triangle', 0.25, 0.3);
+      showToast('Pothole Impact (+16.5 m/s²) logged for ' + targetDriverName, '🕳️');
+
+      const found = activeFleet.find(f => f.id === targetDriverId);
+      const lat = found ? found.lat : 12.7749;
+      const lng = found ? found.lng : 75.2023;
+
+      if (socket && socket.connected) {
+        const payload = {
+          id: 'hazard-' + Date.now(),
+          driverId: targetDriverId,
+          driverName: targetDriverName,
+          hazardType: 'POTHOLE',
+          intensity: 0.85,
+          vibrationRate: 16.5,
+          status: 'CONFIRMED',
+          roadName: 'Main Campus Road, Sector 1',
+          latitude: lat,
+          longitude: lng,
+          timestamp: new Date().toISOString()
+        };
+        socket.emit('prompt_hazard_confirmation', payload);
+        socket.emit('pothole_detected', payload);
+      }
+    }
+
+    function triggerCrashSOS() {
+      playSiren();
+      speed = 0;
+      score = 25;
+      document.getElementById('speedSlider').value = 0;
+      document.getElementById('speedVal').textContent = '0';
+      document.getElementById('scoreVal').textContent = '25%';
+
+      const found = activeFleet.find(f => f.id === targetDriverId);
+      if (found) {
+        found.speed = 0;
+        found.score = 25;
+        found.status = 'emergency';
+      }
+
+      showToast('EMERGENCY 5.2G CRASH SOS SENT FOR ' + targetDriverName, '💥');
+
+      const lat = found ? found.lat : 12.7749;
+      const lng = found ? found.lng : 75.2023;
+
+      if (socket && socket.connected) {
+        const payload = {
+          driverId: targetDriverId,
+          driverName: targetDriverName,
+          speed: 48,
+          gForce: 5.2,
+          deltaV: 13.33,
+          latitude: lat,
+          longitude: lng,
+          crushIndex: 'SEVERE_STRUCTURAL_DEFORMATION',
+          timestamp: new Date().toISOString(),
+          status: 'emergency'
+        };
+        socket.emit('crash_event', payload);
+        socket.emit('crash_detected', payload);
+        socket.emit('admin_crash_check', {
+          driverId: targetDriverId,
+          message: 'CRITICAL 5.2G COLLISION IMPACT! Confirm your safety immediately.'
+        });
+      }
+      emitTelemetry();
+    }
+
+    function triggerManualSOS() {
+      playSiren();
+      showToast('Manual SOS Beacon sent for ' + targetDriverName, '🆘');
+
+      if (socket && socket.connected) {
+        const payload = {
+          driverId: targetDriverId,
+          driverName: targetDriverName,
+          reason: 'Manual Driver Panic SOS Button Activated',
+          timestamp: new Date().toISOString()
+        };
+        socket.emit('driver_sos_alert', payload);
+        socket.emit('sos_alert', payload);
+      }
+      emitTelemetry();
+    }
+
+    function resolveEmergency() {
+      playTone(580, 'sine', 0.2, 0.2);
+      showToast('Emergency CLEARED! ' + targetDriverName + ' marked SAFE', '✅');
+
+      const found = activeFleet.find(f => f.id === targetDriverId);
+      if (found) {
+        found.status = 'safe';
+      }
+
+      if (socket && socket.connected) {
+        socket.emit('driver_safe', {
+          driverId: targetDriverId,
+          driverName: targetDriverName,
+          status: 'safe',
+          reason: 'Safety Confirmed by Driver'
+        });
+        socket.emit('safety_response', {
+          driverId: targetDriverId,
+          driverName: targetDriverName,
+          status: 'safe'
+        });
+        socket.emit('resolve_incident', {
+          driverId: targetDriverId
+        });
+      }
+      emitTelemetry();
+    }
+
+    function triggerCall() {
+      playTone(400, 'sawtooth', 0.4, 0.3);
+      showToast('Ringing driver phone for ' + targetDriverName + '...', '📞');
+
+      if (socket && socket.connected) {
+        socket.emit('admin_call_trigger', {
+          driverId: targetDriverId,
+          phone: '+91-9845012345',
+          callerName: 'Fleet Command Center',
+          timestamp: new Date().toISOString()
+        });
+      }
+    }
+
+    function toggleDeadZone() {
+      isDeadZoneActive = !isDeadZoneActive;
+      const btn = document.getElementById('btnDeadZone');
+      const icon = document.getElementById('deadZoneIcon');
+      const text = document.getElementById('deadZoneText');
+
+      if (isDeadZoneActive) {
+        btn.style.background = '#dc2626';
+        icon.textContent = '📶';
+        text.textContent = 'Exit Dead Zone (Sync Buffered Data)';
+        showToast(targetDriverName + ' entered Cellular Dead Zone (Offline)', '📵');
+      } else {
+        btn.style.background = '#f59e0b';
+        icon.textContent = '📵';
+        text.textContent = 'Enter Cellular Dead Zone (Offline)';
+        showToast(targetDriverName + ' reconnected! Telemetry synced.', '🟢');
+      }
+
+      if (socket && socket.connected) {
+        socket.emit('admin_toggle_driver_deadzone', {
+          driverId: targetDriverId,
+          isDeadZone: isDeadZoneActive
+        });
+      }
+      emitTelemetry();
+    }
+
+    function sendVoice() {
+      const input = document.getElementById('voiceMsg');
+      const text = input ? input.value.trim() : '';
+      if (!text) return;
+
+      playTone(580, 'sine', 0.2, 0.2);
+      showToast('Voice broadcast sent to ' + targetDriverName, '📢');
+
+      try {
+        if ('speechSynthesis' in window) {
+          const u = new SpeechSynthesisUtterance(text);
+          u.rate = 1.05;
+          window.speechSynthesis.speak(u);
+        }
+      } catch (e) { }
+
+      if (socket && socket.connected) {
+        socket.emit('admin_voice_broadcast', {
+          driverId: targetDriverId,
+          driverName: targetDriverName,
+          targetDriverId: targetDriverId,
+          targetDriverName: targetDriverName,
+          message: text,
+          priority: 'WARNING',
+          timestamp: new Date().toISOString()
+        });
+        socket.emit('driver_message', {
+          driverId: targetDriverId,
+          driverName: targetDriverName,
+          message: text,
+          timestamp: new Date().toISOString()
+        });
+      }
+    }
+
+    function setAndSendVoice(phrase) {
+      document.getElementById('voiceMsg').value = phrase;
+      sendVoice();
+    }
+
+    /* ─────────────────────────────────────────────────────────────────────────────
+       500M PROXIMITY & ROAD CONDITION RADAR ENGINE
+       ───────────────────────────────────────────────────────────────────────────── */
+    let selectedRadarDistance = 500;
+    let isAutoRadarActive = true;
+    let lastRadarAlertTimestamps = {};
+
+    const PUTTUR_ROAD_HAZARDS = [
+      {
+        id: 'vcet-school',
+        type: 'SCHOOL_ZONE',
+        name: 'Vivekananda College & School Safety Zone (VCET)',
+        icon: '🎒',
+        lat: 12.7810,
+        lng: 75.1849,
+        speedLimit: 25,
+        message: 'Caution: Approaching School Safety Zone in {dist} meters. Mandatory 25 km/h speed limit. Active student crossing.'
+      },
+      {
+        id: 'darbe-philomena',
+        type: 'SCHOOL_ZONE',
+        name: 'St. Philomena College & Campus Zone Darbe',
+        icon: '🎒',
+        lat: 12.7506,
+        lng: 75.2164,
+        speedLimit: 25,
+        message: 'Caution: Approaching St. Philomena Campus Safety Zone in {dist} meters. Reduce speed to 25 km/h.'
+      },
+      {
+        id: 'tenkila-school',
+        type: 'SCHOOL_ZONE',
+        name: 'Vivekananda English Medium School Tenkila',
+        icon: '🎒',
+        lat: 12.7578,
+        lng: 75.1999,
+        speedLimit: 25,
+        message: 'Caution: Approaching Tenkila School Zone in {dist} meters. 25 km/h speed limit.'
+      },
+      {
+        id: 'darbe-crater-pothole',
+        type: 'POTHOLE',
+        name: 'Darbe Commercial Road Severe Pothole Strike',
+        icon: '🕳️',
+        lat: 12.7645,
+        lng: 75.1985,
+        speedLimit: 30,
+        message: 'Warning: Severe road hazard and pothole reported {dist} meters ahead. Reduce speed and proceed with caution.'
+      },
+      {
+        id: 'bappalige-hazard',
+        type: 'POTHOLE',
+        name: 'Bappalige Highway Pothole Hazard',
+        icon: '🕳️',
+        lat: 12.7750,
+        lng: 75.2035,
+        speedLimit: 30,
+        message: 'Warning: Road depression and pothole cluster {dist} meters ahead on your lane.'
+      },
+      {
+        id: 'puttur-hospital-zone',
+        type: 'HOSPITAL_ZONE',
+        name: 'Puttur Government Taluk Hospital Medical Zone',
+        icon: '🏥',
+        lat: 12.7680,
+        lng: 75.2025,
+        speedLimit: 30,
+        message: 'Silence Zone: Approaching Government Hospital in {dist} meters. Strictly no honking.'
+      },
+      {
+        id: 'darbe-speed-hump',
+        type: 'SPEED_HUMP',
+        name: 'Main Market High Speed Breaker',
+        icon: '🛑',
+        lat: 12.7725,
+        lng: 75.2010,
+        speedLimit: 20,
+        message: 'Caution: High speed breaker approaching in {dist} meters. Decelerate to 20 km/h.'
+      },
+      {
+        id: 'shanthigodu-deadzone',
+        type: 'DEAD_ZONE',
+        name: 'Western Ghats Cellular Dead Zone Entry',
+        icon: '📡',
+        lat: 12.7550,
+        lng: 75.2550,
+        speedLimit: 40,
+        message: 'Notice: Entering Western Ghats cellular dead zone in {dist} meters. Offline telematics buffer engaged.'
+      },
+      {
+        id: 'highway-traffic-bottleneck',
+        type: 'TRAFFIC_JAM',
+        name: 'Highway Traffic Congestion Bottleneck',
+        icon: '🚦',
+        lat: 12.8250,
+        lng: 75.2150,
+        speedLimit: 15,
+        message: 'Alert: Heavy traffic congestion ahead in {dist} meters (15 km/h flow, +15m delay). Rerouting recommended.'
+      }
+    ];
+
+    function setRadarDistance(dist) {
+      selectedRadarDistance = dist;
+      ['500', '300', '100'].forEach(d => {
+        const btn = document.getElementById('distBtn' + d);
+        if (btn) btn.classList.toggle('active', parseInt(d) === dist);
+      });
+      const badge = document.getElementById('radarScanBadge');
+      if (badge) {
+        badge.innerHTML = '<span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #06b6d4; margin-right: 4px; box-shadow: 0 0 8px #06b6d4;"></span>AUTO-RADAR: ACTIVE (' + dist + 'm)';
+      }
+      showToast('Radar Distance Threshold set to ' + dist + 'm', '📡');
+      playTone(520, 'sine', 0.1, 0.1);
+    }
+
+    function toggleAutoRadar() {
+      isAutoRadarActive = !isAutoRadarActive;
+      const btn = document.getElementById('btnAutoRadarToggle');
+      const badge = document.getElementById('radarScanBadge');
+      const statusText = document.getElementById('radarScanStatusText');
+      if (btn) {
+        btn.textContent = isAutoRadarActive ? '⚡ AUTO-RADAR: ON' : '⏸ AUTO-RADAR: PAUSED';
+        btn.style.background = isAutoRadarActive ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)';
+        btn.style.borderColor = isAutoRadarActive ? '#10b981' : '#ef4444';
+        btn.style.color = isAutoRadarActive ? '#34d399' : '#f87171';
+      }
+      if (badge) {
+        badge.style.display = isAutoRadarActive ? 'inline-flex' : 'none';
+      }
+      if (statusText) {
+        statusText.textContent = isAutoRadarActive ? '● SCANNING 20Hz' : '⏸ PAUSED';
+        statusText.style.color = isAutoRadarActive ? '#34d399' : '#94a3b8';
+      }
+      showToast('Auto-Radar ' + (isAutoRadarActive ? 'Activated' : 'Paused'), '⚡');
+      playTone(isAutoRadarActive ? 640 : 320, 'sine', 0.15, 0.15);
+    }
+
+    function getDistanceMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371e3;
+      const phi1 = lat1 * Math.PI / 180;
+      const phi2 = lat2 * Math.PI / 180;
+      const deltaPhi = (lat2 - lat1) * Math.PI / 180;
+      const deltaLambda = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(deltaPhi / 2) * Math.sin(deltaPhi / 2) +
+        Math.cos(phi1) * Math.cos(phi2) *
+        Math.sin(deltaLambda / 2) * Math.sin(deltaLambda / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return Math.round(R * c);
+    }
+
+    function playRadarChime() {
+      playTone(480, 'sine', 0.1, 0.18);
+      setTimeout(() => playTone(920, 'sine', 0.18, 0.22), 110);
+    }
+
+    function triggerManualRadar(hazardType) {
+      const matched = PUTTUR_ROAD_HAZARDS.find(h => h.type === hazardType) || PUTTUR_ROAD_HAZARDS[0];
+      dispatchRadarAlert(matched, selectedRadarDistance, false);
+    }
+
+    function dispatchRadarAlert(hazard, distanceMeters, isAuto) {
+      const dist = distanceMeters || selectedRadarDistance || 500;
+      const cleanMsg = (hazard.message || 'Caution: Approaching {hazard} in {dist} meters.')
+        .replace('{dist}', dist)
+        .replace('{hazard}', hazard.name);
+
+      playRadarChime();
+      showToast(hazard.icon + ' ' + dist + 'm Alert: ' + hazard.name, hazard.icon);
+
+      // Local Speech Synthesis aloud
+      try {
+        if ('speechSynthesis' in window) {
+          const u = new SpeechSynthesisUtterance(cleanMsg);
+          u.rate = 1.05;
+          window.speechSynthesis.speak(u);
+        }
+      } catch (e) { }
+
+      // Emit Socket events
+      if (socket && socket.connected) {
+        // 1. Approaching Hazard Telematics Event
+        socket.emit('approaching_hazard', {
+          driverId: targetDriverId,
+          driverName: targetDriverName,
+          hazardType: hazard.type,
+          hazardName: hazard.name,
+          distanceMeters: dist,
+          speedLimit: hazard.speedLimit,
+          audioMessage: cleanMsg,
+          lat: hazard.lat,
+          lng: hazard.lng,
+          isAutoTriggered: isAuto,
+          timestamp: Date.now()
+        });
+
+        // 2. Admin Voice Broadcast (speaks on Mobile App via TTS & announces on Dashboards)
+        socket.emit('admin_voice_broadcast', {
+          message: cleanMsg,
+          priority: 'WARNING',
+          region: 'Puttur',
+          driverId: targetDriverId,
+          timestamp: new Date().toISOString()
+        });
+
+        // 3. Driver Cabin Message
+        socket.emit('driver_message', {
+          driverId: targetDriverId,
+          message: cleanMsg,
+          timestamp: new Date().toISOString()
+        });
+
+        // 4. If traffic jam, update live traffic condition
+        if (hazard.type === 'TRAFFIC_JAM') {
+          socket.emit('admin_set_traffic_condition', {
+            level: 'HEAVY',
+            speedLimit: 15,
+            delayMinutes: 15,
+            roadName: hazard.name
+          });
+        }
+      }
+
+      // Add feedback line to the Radar Monitor
+      const feed = document.getElementById('radarHazardFeed');
+      if (feed) {
+        const item = document.createElement('div');
+        item.style.padding = '3px 6px';
+        item.style.background = 'rgba(6, 182, 212, 0.12)';
+        item.style.borderLeft = '3px solid #06b6d4';
+        item.style.borderRadius = '3px';
+        item.style.color = '#fff';
+        item.style.fontSize = '0.68rem';
+        item.innerHTML = '<span style="color:#22d3ee; font-weight:800;">[' + new Date().toLocaleTimeString().split(' ')[0] + ']</span> <strong>' + hazard.icon + ' ' + hazard.name + '</strong> · <span style="color:#f59e0b; font-weight:800;">' + dist + 'm ahead</span> · Dispatched to ' + targetDriverName;
+        feed.prepend(item);
+        if (feed.children.length > 8) feed.removeChild(feed.lastChild);
+      }
+    }
+
+    // Live Radar Loop - evaluates GPS every 1.8 seconds
+    function runAutoRadarTick() {
+      if (!isAutoRadarActive) return;
+
+      const targetDriver = activeFleet.find(f => f.id === targetDriverId) || { lat: 12.7780, lng: 75.2040 };
+      const curLat = targetDriver.lat || 12.7780;
+      const curLng = targetDriver.lng || 75.2040;
+
+      const targetLabel = document.getElementById('radarTargetDriverLabel');
+      if (targetLabel) targetLabel.textContent = targetDriverName;
+
+      const feed = document.getElementById('radarHazardFeed');
+      let lines = [];
+
+      PUTTUR_ROAD_HAZARDS.forEach(hazard => {
+        const d = getDistanceMeters(curLat, curLng, hazard.lat, hazard.lng);
+        const isInside = d <= selectedRadarDistance;
+
+        if (isInside) {
+          const now = Date.now();
+          const lastTime = lastRadarAlertTimestamps[hazard.id] || 0;
+          if (now - lastTime > 40000) { // 40-second cooldown per hazard
+            lastRadarAlertTimestamps[hazard.id] = now;
+            dispatchRadarAlert(hazard, d, true);
+          }
+        }
+
+        lines.push({ hazard: hazard, dist: d, isInside: isInside });
+      });
+
+      // Sort by proximity
+      lines.sort((a, b) => a.dist - b.dist);
+
+      if (feed && (!feed.querySelector('div') || feed.children.length <= 1)) {
+        feed.innerHTML = lines.slice(0, 4).map(l => {
+          const color = l.isInside ? '#34d399' : (l.dist < 1000 ? '#38bdf8' : '#94a3b8');
+          const status = l.isInside ? '⚠️ IN RADAR (ALERT SENT)' : l.dist + 'm away';
+          return '<div style="display:flex; justify-content:space-between; color:' + color + '; font-size:0.67rem;">' +
+            '<span>' + l.hazard.icon + ' ' + l.hazard.name.split('(')[0] + '</span>' +
+            '<span style="font-weight:700;">' + status + '</span>' +
+            '</div>';
+        }).join('');
+      }
+    }
+
+    setInterval(runAutoRadarTick, 1800);
+
+    function resetAll() {
+      setSpeed(0);
+      score = 100;
+      document.getElementById('scoreVal').textContent = '100%';
+      showToast('Reset ' + targetDriverName + ' to 0 km/h (Score 100%)', '🔄');
+      playTone(520, 'sine', 0.12, 0.12);
+    }
+
+    /* ─────────────────────────────────────────────────────────────────────────────
+       ORDER LIFECYCLE (DISPATCH, ACCEPT, CANCEL, DELIVER)
+       ───────────────────────────────────────────────────────────────────────────── */
+    function dispatchNewOrder() {
+      const orderId = 'ORD-' + Math.floor(100 + Math.random() * 900);
+      currentOrder = {
+        id: orderId,
+        orderId: orderId,
+        driverId: targetDriverId,
+        items: '⚡ Priority Electronic Sensors & Critical Dispatch',
+        from: 'Main Logistics Depot, Sector 1',
+        to: 'Vivekananda College Campus Gate Block-A',
+        amount: 280,
+        destLat: 12.7749,
+        destLng: 75.2023,
+        status: 'ASSIGNED'
+      };
+
+      const found = activeFleet.find(f => f.id === targetDriverId);
+      if (found) {
+        found.orderId = orderId;
+        found.orderItems = currentOrder.items;
+        found.deliveryFrom = currentOrder.from;
+        found.deliveryTo = currentOrder.to;
+        found.orderAmount = currentOrder.amount;
+        found.destLat = currentOrder.destLat;
+        found.destLng = currentOrder.destLng;
+      }
+
+      updateOrderUI();
+      playTone(580, 'sine', 0.15, 0.2);
+      showToast('Dispatched ' + orderId + ' to ' + targetDriverName, '🚚');
+
+      if (socket && socket.connected) {
+        socket.emit('assign_job', currentOrder);
+      }
+      emitTelemetry();
+    }
+
+    function acceptCurrentOrder() {
+      if (!currentOrder || !currentOrder.id || currentOrder.status === 'NONE') {
+        dispatchNewOrder();
+      }
+      currentOrder.status = 'IN_TRANSIT';
+
+      const found = activeFleet.find(f => f.id === targetDriverId);
+      if (found) {
+        found.status = 'delivery';
+      }
+
+      updateOrderUI();
+      playTone(680, 'triangle', 0.18, 0.25);
+      showToast(targetDriverName + ' ACCEPTED Order ' + currentOrder.id, '✅');
+
+      if (socket && socket.connected) {
+        socket.emit('job_accepted', {
+          orderId: currentOrder.id,
+          driverId: targetDriverId,
+          driverName: targetDriverName,
+          deliveryTo: currentOrder.to,
+          deliveryFrom: currentOrder.from,
+          orderItems: currentOrder.items,
+          destLat: currentOrder.destLat,
+          destLng: currentOrder.destLng,
+          amount: currentOrder.amount
+        });
+      }
+      emitTelemetry();
+    }
+
+    function cancelCurrentOrder() {
+      const orderId = currentOrder ? currentOrder.id : 'ORD-ACTIVE';
+      playTone(280, 'sawtooth', 0.2, 0.2);
+      showToast(targetDriverName + ' REJECTED / CANCELLED Order ' + orderId, '❌');
+
+      if (socket && socket.connected) {
+        socket.emit('job_rejected', {
+          orderId: orderId,
+          driverId: targetDriverId,
+          reason: 'Declined by driver'
+        });
+        socket.emit('order_cancelled', {
+          orderId: orderId,
+          driverId: targetDriverId,
+          reason: 'Cancelled by driver'
+        });
+      }
+
+      const found = activeFleet.find(f => f.id === targetDriverId);
+      if (found) {
+        found.status = 'safe';
+        found.orderId = undefined;
+        found.destLat = undefined;
+        found.destLng = undefined;
+      }
+
+      currentOrder = { status: 'CANCELLED', id: null, items: null, from: null, to: null, amount: 0, destLat: undefined, destLng: undefined };
+      updateOrderUI();
+      emitTelemetry();
+    }
+
+    function completeCurrentOrder() {
+      const orderId = currentOrder ? currentOrder.id : 'ORD-DELIVERED';
+      playTone(780, 'sine', 0.2, 0.25);
+      showToast('Consignment ' + orderId + ' DELIVERED by ' + targetDriverName + '!', '🎉');
+
+      if (socket && socket.connected) {
+        socket.emit('order_completed', {
+          orderId: orderId,
+          driverId: targetDriverId,
+          earnings: currentOrder ? currentOrder.amount : 200
+        });
+        socket.emit('admin_voice_broadcast', {
+          message: 'Delivery complete! Consignment delivered safely by ' + targetDriverName,
+          priority: 'INFO',
+          timestamp: new Date().toISOString()
+        });
+      }
+
+      const found = activeFleet.find(f => f.id === targetDriverId);
+      if (found) {
+        found.status = 'safe';
+        found.orderId = undefined;
+        found.destLat = undefined;
+        found.destLng = undefined;
+      }
+
+      currentOrder = { status: 'NONE', id: null, items: null, from: null, to: null, amount: 0, destLat: undefined, destLng: undefined };
+      updateOrderUI();
+      emitTelemetry();
+    }
+
+    /* ─────────────────────────────────────────────────────────────────────────────
+       FLEET SPREAD COORDINATES
+       ───────────────────────────────────────────────────────────────────────────── */
+    function resetFleetPositions() {
+      if (socket && socket.connected) {
+        socket.emit('admin_voice_broadcast', {
+          message: 'Sector fleet units dispersed across Puttur Taluk corridor.',
+          priority: 'INFO',
+          timestamp: new Date().toISOString()
+        });
+      }
+      showToast('Fleet coordinates spread across Puttur Taluk (~13 km)', '📍');
+    }
+
+    /* ─────────────────────────────────────────────────────────────────────────────
+       SYNC REGISTERED ACCOUNTS FROM BACKEND
+       ───────────────────────────────────────────────────────────────────────────── */
+    async function loadAccounts() {
+      try {
+        const res = await fetch('/api/v1/drivers/public-list');
+        if (res.ok) {
+          const json = await res.json();
+          const list = json.data || [];
+          const live = json.live || [];
+          const combined = [...list, ...live];
+
+          combined.forEach(d => {
+            const id = d.id || d.driverId;
+            if (!id || id === 'agent-x') return;
+            const cleanName = (d.name || d.driverName || 'Registered Driver').replace(/\s+applicant/gi, '').trim();
+            const existing = activeFleet.find(f => f.id === id || f.name.toLowerCase() === cleanName.toLowerCase());
+            if (!existing) {
+              activeFleet.push({
+                id: id,
+                name: cleanName,
+                role: (d.vehicleType || d.appliedVehicle || 'scooter').toLowerCase(),
+                vehicle: d.vehicle || d.vehicleModel || 'Honda Activa 6G',
+                plate: d.plate || d.vehiclePlate || 'KA-19-PT-2026',
+                icon: '👤',
+                lat: d.latitude || 12.7749,
+                lng: d.longitude || 75.2023,
+                speed: d.speed || 0,
+                score: d.safetyScore || 100,
+                status: d.status || 'safe',
+                orderId: 'ORD-REG-101',
+                orderItems: '📦 Commercial Express Consignment',
+                deliveryFrom: 'Puttur Sector Depot',
+                deliveryTo: 'VCET Campus Gate Block-A',
+                orderAmount: 220,
+                destLat: 12.7810,
+                destLng: 75.1849,
+                isRegistered: true
+              });
+            }
+          });
+          renderFleetControls();
+        }
+      } catch (e) {
+        console.error('Failed to load registered accounts', e);
+      }
+    }
+
+    /* ─────────────────────────────────────────────────────────────────────────────
+       SOCKET INITIALIZATION & DYNAMIC SNAPSHOT SYNCHRONIZATION
+       ───────────────────────────────────────────────────────────────────────────── */
+    function initSocket() {
+      const connPill = document.getElementById('connPill');
+      const connText = document.getElementById('connText');
+
+      if (typeof io === 'undefined') {
+        setTimeout(initSocket, 300);
+        return;
+      }
+
+      try {
+        const socketUrl = (window.location.protocol === 'file:' || !window.location.port) ? 'http://localhost:3000' : undefined;
+        socket = io(socketUrl, {
+          auth: { role: 'dashboard' },
+          transports: ['websocket', 'polling'],
+          timeout: 5000
+        });
+
+        socket.on('connect', () => {
+          if (connPill) {
+            connPill.style.background = '#064e3b';
+            connPill.style.borderColor = '#059669';
+            connPill.style.color = '#6ee7b7';
+          }
+          if (connText) connText.textContent = 'GATEWAY ACTIVE • 20HZ';
+          showToast('Connected to Telemetry Gateway', '🟢');
+
+          loadAccounts();
+          focusDriver(targetDriverId);
+        });
+
+        socket.on('disconnect', () => {
+          if (connPill) {
+            connPill.style.background = '#7f1d1d';
+            connPill.style.borderColor = '#ef4444';
+            connPill.style.color = '#fca5a5';
+          }
+          if (connText) connText.textContent = 'DISCONNECTED';
+        });
+
+        // Synchronize with active drivers currently on the map!
+        socket.on('live_snapshot', (drivers) => {
+          if (Array.isArray(drivers) && drivers.length > 0) {
+            drivers.forEach(d => {
+              const id = d.id || d.driverId;
+              if (!id || id === 'agent-x') return;
+              const cleanName = (d.name || d.driverName || 'Driver').replace(/\s+applicant/gi, '').trim();
+              const existing = activeFleet.find(f => f.id === id || f.name.toLowerCase() === cleanName.toLowerCase());
+              if (existing) {
+                if (d.speed !== undefined) existing.speed = d.speed;
+                if (d.status) existing.status = d.status;
+                if (d.latitude) existing.lat = d.latitude;
+                if (d.longitude) existing.lng = d.longitude;
+              } else {
+                activeFleet.push({
+                  id: id,
+                  name: cleanName,
+                  role: (d.vehicleType || d.appliedVehicle || 'scooter').toLowerCase(),
+                  vehicle: d.vehicleModel || d.vehicle || 'Commercial Vehicle',
+                  plate: d.vehiclePlate || d.plate || 'KA-19-XX-0000',
+                  icon: '👤',
+                  lat: d.latitude || 12.7749,
+                  lng: d.longitude || 75.2023,
+                  speed: d.speed || 0,
+                  score: d.safetyScore || 100,
+                  status: d.status || 'safe',
+                  orderId: 'ORD-LIVE-101',
+                  orderItems: '📦 Live Dispatch Parcel',
+                  deliveryFrom: 'Puttur Sector Depot',
+                  deliveryTo: 'Puttur Town Center',
+                  orderAmount: 180,
+                  destLat: d.destLat || 12.7680,
+                  destLng: d.destLng || 75.2040,
+                  isRegistered: true
+                });
+              }
+            });
+            renderFleetControls();
+          }
+        });
+
+        socket.on('driver_location_update', (d) => {
+          if (!d) return;
+          const id = d.id || d.driverId;
+          const existing = activeFleet.find(f => f.id === id);
+          if (existing) {
+            if (d.speed !== undefined) existing.speed = d.speed;
+            if (d.status) existing.status = d.status;
+            if (d.latitude) existing.lat = d.latitude;
+            if (d.longitude) existing.lng = d.longitude;
+            const spdLabel = document.getElementById('speed-label-' + id);
+            if (spdLabel) spdLabel.textContent = (d.speed || 0) + ' km/h';
+          }
+        });
+
+      } catch (e) {
+        if (connText) connText.textContent = 'LINK ERROR';
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg, icon) {
+      icon = icon || '⚡';
+      const toast = document.getElementById('toast');
+      if (!toast) return;
+      document.getElementById('toastIcon').textContent = icon;
+      document.getElementById('toastMsg').textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+    }
+
+    // INITIALIZE SYNCHRONOUSLY IMMEDIATELY!
+    renderFleetControls();
+    focusDriver('DRV-SCOOT-01');
+    initSocket();
+
+  </script>
+</body>
+
+</html>

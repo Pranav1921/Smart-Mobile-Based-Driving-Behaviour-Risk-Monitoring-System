@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:latlong2/latlong.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart' as url_launcher;
 import '../models/order_model.dart';
@@ -5,6 +8,32 @@ import 'notification_service.dart';
 
 /// Robust service to open external Google Maps with turn-by-turn driving route navigation.
 class MapNavigationService {
+  static final HttpClient _httpClient = HttpClient()..connectionTimeout = const Duration(seconds: 4);
+
+  /// Queries OpenStreetMap / OSRM routing engine to fetch real road-following coordinates.
+  static Future<List<LatLng>> fetchRoadRoute(double startLat, double startLng, double endLat, double endLng) async {
+    try {
+      final uri = Uri.parse(
+        'https://router.project-osrm.org/route/v1/driving/\,\;\,\=full&geometries=geojson',
+      );
+      final req = await _httpClient.getUrl(uri);
+      final resp = await req.close();
+      if (resp.statusCode == 200) {
+        final bodyStr = await resp.transform(utf8.decoder).join();
+        final data = jsonDecode(bodyStr);
+        final routes = data['routes'] as List?;
+        if (routes != null && routes.isNotEmpty) {
+          final coords = routes[0]['geometry']?['coordinates'] as List?;
+          if (coords != null && coords.isNotEmpty) {
+            return coords
+                .map((c) => LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble()))
+                .toList();
+          }
+        }
+      }
+    } catch (_) {}
+    return [LatLng(startLat, startLng), LatLng(endLat, endLng)];
+  }
   /// Opens Google Maps in driving navigation / route mode from origin to destination.
   /// Uses official Google Maps directions APIs with `dir_action=navigate` to force route drawing.
   static Future<bool> openGoogleMaps({

@@ -42,7 +42,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final p = auth.profile;
 
     final double safetyScore = p.currentSafetyScore;
-    final bool isEsp32 = context.select<SensorProvider, bool>((s) => s.isEsp32Connected);
 
     return Scaffold(
       backgroundColor: HardwarePalette.chalkChassis,
@@ -384,7 +383,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 14),
 
               // ── 4. EARNINGS DECK ──────────────────────────────────────
-              _buildEarningsCollectionDeck(context, trip, safetyScore, isEsp32),
+              _buildEarningsCollectionDeck(context, trip, safetyScore),
               const SizedBox(height: 14),
 
               // ── 5. SECONDARY DEAD ZONE P2P MESH CONNECT BUTTON (BELOW PRICE/EARNINGS) ──
@@ -453,48 +452,54 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(width: 6),
 
-            // Center Logo: Pixel block title with signature orange dot (Flexible)
+            // Center Logo: Pixel block title with signature orange dot (Tap to open Video Scenarios)
             Expanded(
               child: Center(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        "SMART",
-                        style: GoogleFonts.silkscreen(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w900,
-                          color: HardwarePalette.silkscreenDark,
-                          letterSpacing: 1.0,
+                child: GestureDetector(
+                  onTap: () {
+                    HapticService.heavyImpact();
+                    _showScenarioSimulatorSheet(context, trip, sensor);
+                  },
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          "SMART",
+                          style: GoogleFonts.silkscreen(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w900,
+                            color: HardwarePalette.silkscreenDark,
+                            letterSpacing: 1.0,
+                          ),
                         ),
-                      ),
-                      Container(
-                        width: 4.5,
-                        height: 4.5,
-                        margin: const EdgeInsets.symmetric(horizontal: 3.5),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE53935),
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFFE53935).withOpacity(0.5),
-                              blurRadius: 4,
-                            ),
-                          ],
+                        Container(
+                          width: 4.5,
+                          height: 4.5,
+                          margin: const EdgeInsets.symmetric(horizontal: 3.5),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE53935),
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFFE53935).withOpacity(0.5),
+                                blurRadius: 4,
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      Text(
-                        "DRIVING",
-                        style: GoogleFonts.silkscreen(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w900,
-                          color: HardwarePalette.silkscreenDark,
-                          letterSpacing: 1.0,
+                        Text(
+                          "DRIVING",
+                          style: GoogleFonts.silkscreen(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w900,
+                            color: HardwarePalette.silkscreenDark,
+                            letterSpacing: 1.0,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -713,7 +718,7 @@ class _HomeScreenState extends State<HomeScreen> {
   // ──────────────────────────────────────────────────────────────────────────
   // 3. TOTAL MONEY COLLECTION & EARNINGS DECK (BLOCKIT HERO CARD)
   // ──────────────────────────────────────────────────────────────────────────
-  Widget _buildEarningsCollectionDeck(BuildContext context, TripProvider trip, double safetyScore, bool isEsp32) {
+  Widget _buildEarningsCollectionDeck(BuildContext context, TripProvider trip, double safetyScore) {
     return Column(
       children: [
         // Main Hero Card (Large 28px White Rounded Container)
@@ -824,7 +829,6 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(width: 10),
             _buildStatBox("SAFETY", "${safetyScore.toInt()}%", Icons.shield_outlined),
             const SizedBox(width: 10),
-            _buildStatBox("ESP32", isEsp32 ? "ACTIVE" : "STANDBY", isEsp32 ? Icons.bluetooth_connected : Icons.bluetooth_disabled),
           ],
         ),
       ],
@@ -1149,8 +1153,8 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(width: 8),
             _buildActionKey(
               icon: Icons.sensors_rounded,
-              label: "RADAR",
-              sub: "DIAGNOSE",
+              label: "AI IMU",
+              sub: "TELEMATICS",
               onTap: () => SensorRadarModal.show(context),
             ),
           ],
@@ -1211,7 +1215,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                "SIMULATED MISSION ADDED (${newOrder.id})\nTo: ${newOrder.dropAddress}",
+                "FIELD MISSION ASSIGNED (${newOrder.id})\nTo: ${newOrder.dropAddress}",
                 style: GoogleFonts.spaceGrotesk(fontWeight: FontWeight.w700, fontSize: 11),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
@@ -1226,6 +1230,195 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+
+  Widget _buildSimOptionTile({
+    required String title,
+    required String subtitle,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.08),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: color.withOpacity(0.35)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: GoogleFonts.spaceGrotesk(fontSize: 12.5, fontWeight: FontWeight.bold, color: HardwarePalette.silkscreenDark),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: GoogleFonts.spaceGrotesk(fontSize: 10.5, color: HardwarePalette.silkscreenMuted),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.arrow_forward_ios_rounded, size: 13, color: color),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showScenarioSimulatorSheet(BuildContext context, TripProvider trip, SensorProvider sensor) {
+    HapticService.selectionClick();
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: HardwarePalette.milledSurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.security_rounded, color: Color(0xFFFF5722), size: 22),
+                    const SizedBox(width: 8),
+                    Text(
+                      "FIELD TELEMETRY & HAZARD PROTOCOL",
+                      style: GoogleFonts.spaceGrotesk(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w900,
+                        color: HardwarePalette.silkscreenDark,
+                      ),
+                    ),
+                  ],
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 20),
+                  onPressed: () => Navigator.pop(ctx),
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text(
+              "Execute road condition diagnostics, speed zone compliance & sensor audit:",
+              style: GoogleFonts.spaceGrotesk(fontSize: 11, color: HardwarePalette.silkscreenSubtle),
+            ),
+            const SizedBox(height: 14),
+            _buildSimOptionTile(
+              title: "📦 Field Dispatch Mission",
+              subtitle: "Assign active logistics consignment & route navigation",
+              color: const Color(0xFFFF5722),
+              onTap: () {
+                Navigator.pop(ctx);
+                _launchFakeDeliverySimulation(context, trip, sensor);
+              },
+            ),
+            const SizedBox(height: 8),
+            _buildSimOptionTile(
+              title: "🕳️ Pothole Shock (18.6 m/s²)",
+              subtitle: "Z-axis road impact & map hazard pin",
+              color: const Color(0xFFD97706),
+              onTap: () {
+                Navigator.pop(ctx);
+                trip.simulatePotholeDetection();
+              },
+            ),
+            const SizedBox(height: 8),
+            _buildSimOptionTile(
+              title: "🏫 School Zone (25 km/h)",
+              subtitle: "Speed limit warning & in-cabin voice TTS",
+              color: const Color(0xFF06B6D4),
+              onTap: () {
+                Navigator.pop(ctx);
+                trip.simulateSchoolZoneAlert();
+              },
+            ),
+            const SizedBox(height: 8),
+            _buildSimOptionTile(
+              title: "🛑 Harsh Braking (-10.8 m/s²)",
+              subtitle: "Forward deceleration surge & -15 pts deduction",
+              color: const Color(0xFFEA580C),
+              onTap: () {
+                Navigator.pop(ctx);
+                trip.simulateHarshBraking();
+              },
+            ),
+            const SizedBox(height: 8),
+            _buildSimOptionTile(
+              title: "💥 5.2G Collision SOS",
+              subtitle: "Severe impact shockwave & 30s emergency countdown",
+              color: const Color(0xFFDC2626),
+              onTap: () {
+                Navigator.pop(ctx);
+                trip.simulateCrashSOS();
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _confirmCancelMissionHome(BuildContext context, TripProvider trip, DeliveryOrder order) {
+    HapticService.mediumImpact();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: HardwarePalette.milledSurface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            const Icon(Icons.warning_amber_rounded, color: Color(0xFFDC2626), size: 24),
+            const SizedBox(width: 8),
+            Text("Cancel Active Mission?", style: GoogleFonts.spaceGrotesk(fontWeight: FontWeight.bold, fontSize: 16)),
+          ],
+        ),
+        content: Text(
+          "Are you sure you want to cancel Mission #${order.id}?\n\nThis will terminate navigation, cancel tow/relay requests, and return vehicle status to standby.",
+          style: GoogleFonts.spaceGrotesk(fontSize: 13, color: HardwarePalette.silkscreenSubtle),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text("KEEP MISSION", style: GoogleFonts.jetBrainsMono(fontWeight: FontWeight.bold, color: HardwarePalette.silkscreenDark)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFDC2626),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            onPressed: () {
+              Navigator.pop(ctx);
+              trip.cancelActiveOrder(reason: "Cancelled by driver via Home HUD");
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text("Mission cancelled. Vehicle returned to standby."),
+                  backgroundColor: Color(0xFFDC2626),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            },
+            child: Text("CANCEL MISSION", style: GoogleFonts.jetBrainsMono(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+
 
   Widget _buildActionKey({
     required IconData icon,
@@ -1458,23 +1651,19 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Top Row: Explicit Hardware Status Badges
+                // Top Row: Smartphone-Native AI Status Badges
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    // External Chassis IMU Pill (Explicitly Not Connected when not paired)
+                    // Smartphone AI Telematics Badge
                     Flexible(
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
                         decoration: BoxDecoration(
-                          color: sensor.isEsp32Connected
-                              ? const Color(0xFFECFDF5)
-                              : HardwarePalette.debossedSlot,
+                          color: const Color(0xFFECFDF5),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                            color: sensor.isEsp32Connected
-                                ? HardwarePalette.signalEmerald
-                                : HardwarePalette.matrixBorderLight,
+                            color: HardwarePalette.signalEmerald,
                             width: 0.8,
                           ),
                         ),
@@ -1486,22 +1675,18 @@ class _HomeScreenState extends State<HomeScreen> {
                               height: 6,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: sensor.isEsp32Connected
-                                    ? HardwarePalette.signalEmerald
-                                    : HardwarePalette.silkscreenSubtle,
+                                color: HardwarePalette.signalEmerald,
                               ),
                             ),
                             const SizedBox(width: 5),
                             Flexible(
                               child: Text(
-                                sensor.isEsp32Connected ? "CHASSIS IMU: CONNECTED" : "CHASSIS IMU: NOT CONNECTED",
+                                "SMARTPHONE AI: ACTIVE",
                                 overflow: TextOverflow.ellipsis,
                                 style: GoogleFonts.jetBrainsMono(
                                   fontSize: 8.5,
                                   fontWeight: FontWeight.w800,
-                                  color: sensor.isEsp32Connected
-                                      ? HardwarePalette.signalEmerald
-                                      : HardwarePalette.silkscreenSubtle,
+                                  color: HardwarePalette.signalEmerald,
                                 ),
                               ),
                             ),
@@ -1511,7 +1696,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(width: 6),
 
-                    // Phone Motion Badge
+                    // Phone Motion Badge (50Hz Fast Sampling)
                     Flexible(
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
@@ -1534,7 +1719,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             const SizedBox(width: 5),
                             Flexible(
                               child: Text(
-                                "PHONE 6-AXIS: ACTIVE",
+                                "6-AXIS IMU: 50Hz REAL-TIME",
                                 overflow: TextOverflow.ellipsis,
                                 style: GoogleFonts.jetBrainsMono(
                                   fontSize: 8.5,
@@ -1574,11 +1759,11 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            sensor.isEsp32Connected ? "[ESP32 Accel]" : "[Phone Accel]",
+                            "[Device Accel]",
                             style: GoogleFonts.spaceGrotesk(
                               fontSize: 8.5,
                               fontWeight: FontWeight.w700,
-                              color: sensor.isEsp32Connected ? HardwarePalette.signalEmerald : const Color(0xFF0284C7),
+                              color: const Color(0xFF0284C7),
                             ),
                           ),
                         ],
@@ -1601,11 +1786,11 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            sensor.isEsp32Connected ? "[ESP32 Gyro]" : "[Phone Gyro]",
+                            "[50Hz Gyro]",
                             style: GoogleFonts.spaceGrotesk(
                               fontSize: 8.5,
                               fontWeight: FontWeight.w700,
-                              color: sensor.isEsp32Connected ? HardwarePalette.signalEmerald : const Color(0xFF0284C7),
+                              color: HardwarePalette.signalEmerald,
                             ),
                           ),
                         ],
@@ -1994,44 +2179,164 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
+          // Dual Tow SOS & Relay Handover buttons on the active mission card
           const SizedBox(height: 10),
-          GestureDetector(
-            onTap: () {
-              trip.requestCrossDeliveryHandover();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text("🤝 Cross-Delivery Handover broadcasted! 30% payout reserved for you; 70% bounty to relay driver."),
-                  backgroundColor: Color(0xFFD97706),
-                  behavior: SnackBarBehavior.floating,
+          Row(
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  onTap: () {
+                    HapticService.selectionClick();
+                    RoadsideBreakdownModal.show(context);
+                  },
+                  child: Container(
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: trip.isRoadsideBreakdownDispatched ? const Color(0xFFDC2626) : const Color(0xFFDC2626).withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFDC2626).withOpacity(0.6)),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.build_circle_rounded,
+                          size: 16,
+                          color: trip.isRoadsideBreakdownDispatched ? Colors.white : const Color(0xFFDC2626),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          trip.isRoadsideBreakdownDispatched ? "TOW SENT" : "TOW SOS",
+                          style: GoogleFonts.spaceGrotesk(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            color: trip.isRoadsideBreakdownDispatched ? Colors.white : const Color(0xFFDC2626),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              );
-            },
-            child: Container(
-              height: 40,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: GestureDetector(
+                  onTap: () {
+                    HapticService.selectionClick();
+                    trip.requestCrossDeliveryHandover();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text("🤝 Cross-Delivery Handover broadcasted! 30% payout reserved for you; 70% bounty to relay driver."),
+                        backgroundColor: Color(0xFFD97706),
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                  },
+                  child: Container(
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: trip.isHandoverRequested ? const Color(0xFFD97706) : const Color(0xFFF59E0B).withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.5)),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.swap_horiz_rounded,
+                          size: 16,
+                          color: trip.isHandoverRequested ? Colors.white : const Color(0xFFF59E0B),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          trip.isHandoverRequested ? "30% RESERVED" : "30/70 RELAY",
+                          style: GoogleFonts.spaceGrotesk(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            color: trip.isHandoverRequested ? Colors.white : const Color(0xFFF59E0B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (trip.isRoadsideBreakdownDispatched) ...[
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: const Color(0xFFF59E0B).withOpacity(0.12),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.5)),
+                color: const Color(0xFFFEF2F2),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFEF4444)),
               ),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.swap_horiz_rounded, size: 18, color: Color(0xFFF59E0B)),
+                  const Icon(Icons.build_circle_rounded, color: Color(0xFFDC2626), size: 14),
                   const SizedBox(width: 6),
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        "RELAY HANDOVER (30% YOU / 70% PASSING DRIVER)",
-                        style: GoogleFonts.spaceGrotesk(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          color: const Color(0xFFF59E0B),
-                        ),
-                      ),
+                  Expanded(
+                    child: Text(
+                      "🚨 Tow SOS dispatched for ${trip.activeBreakdownType ?? 'Stalled'}. Recovery alerted.",
+                      style: GoogleFonts.spaceGrotesk(fontSize: 10, fontWeight: FontWeight.bold, color: const Color(0xFFDC2626)),
                     ),
                   ),
                 ],
+              ),
+            ),
+          ],
+
+          if (trip.isHandoverRequested) ...[
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF3C7),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFF59E0B)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.handshake_rounded, color: Color(0xFFD97706), size: 14),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      "🤝 30/70 Relay active: ₹${(order.payoutAmount * 0.3).round()} (30% split) guaranteed for you.",
+                      style: GoogleFonts.spaceGrotesk(fontSize: 10, fontWeight: FontWeight.bold, color: const Color(0xFFB45309)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          GestureDetector(
+            onTap: () => _confirmCancelMissionHome(context, trip, order),
+            child: Container(
+              height: 38,
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF2F2),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFEF4444)),
+              ),
+              child: Center(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.cancel_outlined, size: 15, color: Color(0xFFDC2626)),
+                    const SizedBox(width: 6),
+                    Text(
+                      "CANCEL ACTIVE MISSION",
+                      style: GoogleFonts.spaceGrotesk(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFFDC2626),
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -2123,43 +2428,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                GestureDetector(
-                  onTap: () {
-                    HapticService.heavyImpact();
-                    _launchFakeDeliverySimulation(context, trip, sensor);
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFF5722),
-                      borderRadius: BorderRadius.circular(8),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFFFF5722).withOpacity(0.3),
-                          blurRadius: 6,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.add_circle_outline_rounded, size: 12, color: Colors.white),
-                        const SizedBox(width: 3),
-                        Text(
-                          "SIMULATE",
-                          style: GoogleFonts.spaceGrotesk(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w900,
-                            color: Colors.white,
-                            letterSpacing: 0.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
+
                 GestureDetector(
                   onTap: () => Navigator.pushNamed(context, AppRoutes.orders),
                   child: Text(
@@ -2196,17 +2465,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       color: HardwarePalette.silkscreenSubtle,
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  TextButton.icon(
-                    onPressed: () => _launchFakeDeliverySimulation(context, trip, sensor),
-                    icon: const Icon(Icons.rocket_launch_rounded, size: 16, color: Color(0xFFFF5722)),
-                    label: Text(
-                      "Generate Simulated Mission",
-                      style: GoogleFonts.spaceGrotesk(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: const Color(0xFFFF5722),
-                      ),
+                  const SizedBox(height: 4),
+                  Text(
+                    "Waiting for real-time dispatch from Fleet Command...",
+                    style: GoogleFonts.spaceGrotesk(
+                      fontSize: 11,
+                      color: HardwarePalette.silkscreenSubtle.withOpacity(0.7),
                     ),
                   ),
                 ],

@@ -64,17 +64,6 @@ class SettingsScreen extends StatelessWidget {
             ),
 
             const SizedBox(height: 28),
-            _sectionLabel('Hardware & External Sensors'),
-            const SizedBox(height: 10),
-            _actionTile(
-              context,
-              Icons.memory_rounded,
-              'ESP32 External Node Link',
-              'Detect MPU-9250 IMU over Wi-Fi / AP',
-              NeonColors.neonBlue,
-              () => _showEsp32DiscoveryModal(context),
-            ),
-            const SizedBox(height: 10),
             _actionTile(
               context,
               Icons.security_rounded,

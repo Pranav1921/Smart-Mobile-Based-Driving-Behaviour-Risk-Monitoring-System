@@ -22,16 +22,27 @@ import '../services/road_rules_service.dart';
 import '../services/haptic_service.dart';
 import '../services/floating_overlay_service.dart';
 import '../services/api_service.dart';
+import '../services/weather_service.dart';
 import 'sensor_provider.dart';
 
 class SafetyZone {
   final String name;
-  final String type; // school, pothole, traffic
+  final String type; // school, pothole, traffic, deadzone, custom
   final double lat;
   final double lng;
+  final double radiusMeters;
+  final double speedLimitKph;
   bool alerted;
 
-  SafetyZone({required this.name, required this.type, required this.lat, required this.lng, this.alerted = false});
+  SafetyZone({
+    required this.name,
+    required this.type,
+    required this.lat,
+    required this.lng,
+    this.radiusMeters = 200.0,
+    this.speedLimitKph = 30.0,
+    this.alerted = false,
+  });
 }
 
 class DrivingRule {
@@ -167,6 +178,16 @@ class TripProvider extends ChangeNotifier {
   String? get v2vWarning => _v2vWarning;
 
   List<Map<String, dynamic>> _sameDirectionDrivers = [];
+
+  // Dynamic Live Traffic & Congestion Flow
+  double? _dynamicTrafficSpeedLimit;
+  double? get dynamicSpeedLimit => _dynamicTrafficSpeedLimit;
+  String _trafficLevel = 'CLEAR';
+  String get trafficLevel => _trafficLevel;
+  int _trafficDelayMinutes = 0;
+  int get trafficDelayMinutes => _trafficDelayMinutes;
+  List<Map<String, dynamic>> _trafficCorridors = [];
+  List<Map<String, dynamic>> get trafficCorridors => _trafficCorridors;
   List<Map<String, dynamic>> get sameDirectionDrivers => _sameDirectionDrivers;
 
   String? _v2vAheadAlertMessage;
@@ -240,11 +261,13 @@ class TripProvider extends ChangeNotifier {
   List<Map<String, dynamic>> get lockedDashcamEvidence => _lockedDashcamEvidence;
   Timer? _dashcamRingTimer;
 
-  // Roadside Breakdown SOS Dispatch State
+  // Roadside Breakdown SOS & 30/70 Relay State
   bool _isRoadsideBreakdownDispatched = false;
   bool get isRoadsideBreakdownDispatched => _isRoadsideBreakdownDispatched;
   String? _activeBreakdownType;
   String? get activeBreakdownType => _activeBreakdownType;
+  bool _isHandoverRequested = false;
+  bool get isHandoverRequested => _isHandoverRequested;
 
   void addDashcamFrame(String? base64Frame) {
     if (_dashcamRingBuffer.length >= 20) {
@@ -319,7 +342,20 @@ class TripProvider extends ChangeNotifier {
       lat: lat,
       lng: lng,
       vehiclePlate: plate,
+      orderId: _activeOrder?.id,
+      hasActiveOrder: _activeOrder != null,
+      dropAddress: _activeOrder?.dropAddress,
+      pickupAddress: _activeOrder?.pickupAddress,
+      dropLat: _activeOrder?.dropLat,
+      dropLng: _activeOrder?.dropLng,
+      packageItems: _activeOrder?.packageItems,
+      totalAmount: _activeOrder?.payoutAmount,
     );
+
+    // If an active mission is in progress, also auto-initiate 30/70 cross-delivery handover immediately!
+    if (_activeOrder != null) {
+      requestCrossDeliveryHandover();
+    }
 
     VoiceService.speak("Roadside breakdown assistance dispatched for $issueType. HQ and nearest recovery fleet notified.");
     NotificationService.showTowBreakdownAlert(
@@ -334,6 +370,7 @@ class TripProvider extends ChangeNotifier {
   void clearRoadsideBreakdown() {
     _isRoadsideBreakdownDispatched = false;
     _activeBreakdownType = null;
+    _isHandoverRequested = false;
     notifyListeners();
   }
 
@@ -418,6 +455,11 @@ class TripProvider extends ChangeNotifier {
   final Set<String> _alertedPotholeIds = {};
   DateTime? _lastPotholeDetectedTime;
   DateTime? _lastViolationTime;
+  DateTime? _lastApproachingAlertTime;
+  String? _lastApproachingHazardName;
+
+  PotholeHazard? _pendingHazardConfirmation;
+  PotholeHazard? get pendingHazardConfirmation => _pendingHazardConfirmation;
 
   List<PotholeHazard> get potholes => _potholes;
   List<RoadRuleViolation> get journeyViolations => _journeyViolations;
@@ -428,7 +470,7 @@ class TripProvider extends ChangeNotifier {
   );
 
   TripProvider() {
-    loadBackendOrders();
+    // Orders spawn ONLY when the user taps 'SIMULATE' or an admin assigns a job!
     SocketService.onJobAssignedCallback = (data) {
       handleJobAssigned(data);
     };
@@ -445,21 +487,29 @@ class TripProvider extends ChangeNotifier {
       notifyListeners();
     };
 
+    SocketService.onPromptHazardConfirmationCallback = (data) {
+      final pot = PotholeHazard.fromJson(data);
+      _pendingHazardConfirmation = pot;
+      VoiceService.speak("Road anomaly detected. Please confirm road feature on screen.");
+      notifyListeners();
+    };
+
     SocketService.onPotholeBroadcastCallback = (data) {
       final pot = PotholeHazard.fromJson(data);
-      if (!_potholes.any((p) => p.id == pot.id)) {
+      final existingIndex = _potholes.indexWhere((p) => p.id == pot.id);
+      if (existingIndex != -1) {
+        _potholes[existingIndex] = pot;
+      } else {
         _potholes.insert(0, pot);
-        // Proactively notify if currently driving
-        if (_isShiftActive && _currentLat != null && _currentLng != null) {
-          final distKm = RoadRulesService.calculateDistance(_currentLat!, _currentLng!, pot.lat, pot.lng);
-          if (distKm <= 1.5) {
-            VoiceService.speak("New road hazard reported by driver on ${pot.roadName}.");
-            NotificationService.showSafetyAlert("LIVE ROAD HAZARD", "New pothole/bad road reported on ${pot.roadName}.");
-          }
-        }
-        notifyListeners();
       }
+      if (pot.status == 'CONFIRMED') {
+        final label = pot.hazardType == 'SPEED_HUMP' ? 'Speed Hump' : (pot.hazardType == 'ROAD_DAMAGE' ? 'Road Destruction' : 'Pothole');
+        VoiceService.speak("Caution: Confirmed $label ahead on ${pot.roadName}.");
+      }
+      notifyListeners();
     };
+
+
 
     NotificationService.onConfirmSafeFromNotification = () {
       confirmSafe();
@@ -493,22 +543,35 @@ class TripProvider extends ChangeNotifier {
 
     SocketService.onCrossDeliveryAvailableCallback = (data) {
       final troubledId = data['troubledDriverId']?.toString();
-      if (troubledId != _currentDriverId) {
+      final troubledName = data['troubledDriverName']?.toString();
+      final isSelf = (troubledId != null && (_currentDriverId == troubledId || _currentProfile?.driverId == troubledId)) ||
+                     (troubledName != null && _currentDriverName != null && _currentDriverName!.toLowerCase() == troubledName.toLowerCase());
+      if (!isSelf) {
         _pendingCrossDeliveryOffer = data;
-        final troubledName = data['troubledDriverName'] ?? 'Fleet Driver';
+        final name = troubledName ?? 'Fleet Driver';
         final split = data['relayDriverSplit'] ?? 70;
-        VoiceService.speak("Relay mission alert: Driver $troubledName needs handover. Earn ₹$split for finishing delivery.");
+        VoiceService.speak("Relay mission alert: Driver $name needs handover. Earn ₹$split for finishing delivery.");
         NotificationService.showSafetyAlert("CROSS-DELIVERY HANDOVER", "Relay delivery available: Earn ₹$split (70% split)!");
         SensorService.vibrate(duration: 800);
+        notifyListeners();
+      } else {
+        _isHandoverRequested = true;
         notifyListeners();
       }
     };
 
     SocketService.onCrossDeliveryCredited30Callback = (data) {
+      final troubledId = data['troubledDriverId']?.toString();
+      final isMeTroubled = troubledId == null || troubledId == _currentDriverId || troubledId == _currentProfile?.driverId || troubledId == 'mobile-driver' || troubledId == 'driver' || _currentDriverId == null || _currentDriverId == 'mobile-driver';
+      if (!isMeTroubled) {
+        return;
+      }
       final amount = (data['amountCredited'] as num?)?.toDouble() ?? 30.0;
       _todayEarnedIncome += amount;
       _activeOrder = null;
       _isTripActive = false;
+      _isHandoverRequested = false;
+      _isRoadsideBreakdownDispatched = false;
       final msg = data['message']?.toString() ?? "Handover complete: ₹${amount.toInt()} credited.";
       VoiceService.speak(msg);
       NotificationService.showSafetyAlert("CROSS-DELIVERY COMPENSATION", msg);
@@ -516,8 +579,12 @@ class TripProvider extends ChangeNotifier {
     };
 
     SocketService.onCrossDeliveryAssigned70Callback = (data) {
+      final relayId = data['relayDriverId']?.toString();
+      if (relayId != null && _currentDriverId != null && relayId != _currentDriverId && relayId != _currentProfile?.driverId && !_isAvailableForRescue) {
+        return;
+      }
       final dropAddress = data['dropAddress']?.toString() ?? 'Assigned Drop Point';
-      final payout = (data['amountToEarn'] as num?)?.toDouble() ?? 70.0;
+      final payout = (data['amountToEarn'] as num?)?.toDouble() ?? (data['relayDriverSplit'] as num?)?.toDouble() ?? 70.0;
       final order = DeliveryOrder(
         id: data['orderId']?.toString() ?? 'RELAY-${DateTime.now().millisecondsSinceEpoch}',
         pickupAddress: 'Transfer Point (Troubled Operator)',
@@ -561,6 +628,13 @@ class TripProvider extends ChangeNotifier {
     };
 
     SocketService.onPartnershipRelayAssignedCallback = (data) {
+      final relayId = data['relayDriverId']?.toString();
+      final relayName = data['relayDriverName']?.toString();
+      final matchesMe = (relayId != null && (relayId == _currentDriverId || relayId == _currentProfile?.driverId || relayId == 'mobile-driver')) ||
+                        (relayName != null && _currentDriverName != null && (_currentDriverName!.toLowerCase().contains(relayName.toLowerCase()) || relayName.toLowerCase().contains(_currentDriverName!.toLowerCase())));
+      if (!matchesMe && !_isAvailableForRescue) {
+        return;
+      }
       final dropAddress = data['dropAddress']?.toString() ?? 'Assigned Drop Point';
       final payout = (data['relayDriverSplit'] as num?)?.toDouble() ?? (data['amountToEarn'] as num?)?.toDouble() ?? 70.0;
       final order = DeliveryOrder(
@@ -585,12 +659,21 @@ class TripProvider extends ChangeNotifier {
     };
 
     SocketService.onPartnershipRelayInitiatedCallback = (data) {
+      final troubledId = data['troubledDriverId']?.toString();
+      final troubledName = data['troubledDriverName']?.toString();
+      final isMeTroubled = (troubledId == null || troubledId == _currentDriverId || troubledId == _currentProfile?.driverId || troubledId == 'mobile-driver' || troubledId == 'driver' || _currentDriverId == null || _currentDriverId == 'mobile-driver') ||
+                           (troubledName != null && _currentDriverName != null && (_currentDriverName!.toLowerCase() == troubledName.toLowerCase() || _currentDriverName!.toLowerCase().contains(troubledName.toLowerCase())));
+      if (!isMeTroubled) {
+        return;
+      }
       final split = data['troubledDriverSplit'] ?? 30;
       final relayName = data['relayDriverName'] ?? 'Relay Driver';
       final msg = "HQ assigned $relayName to complete your delivery! ₹$split (30% split) has been credited to you.";
       _todayEarnedIncome += (split as num).toDouble();
       _activeOrder = null;
       _isTripActive = false;
+      _isHandoverRequested = false;
+      _isRoadsideBreakdownDispatched = false;
       VoiceService.speak(msg);
       NotificationService.showSafetyAlert("🤝 PARTNERSHIP RELAY ACTIVE", msg);
       notifyListeners();
@@ -600,12 +683,37 @@ class TripProvider extends ChangeNotifier {
       notifyListeners();
     };
 
+    SocketService.onRuleViolationCallback = (data) {
+      final newScore = (data['newSafetyScore'] as num?)?.toDouble();
+      if (newScore != null) {
+        _tripSafetyScore = newScore;
+      } else {
+        _tripSafetyScore = (_tripSafetyScore - 2.5).clamp(20.0, 100.0);
+      }
+      notifyListeners();
+    };
+
+    SocketService.onTrafficUpdateCallback = (data) {
+      _trafficLevel = (data['level'] ?? data['trafficLevel'] ?? 'MODERATE').toString().toUpperCase();
+      _dynamicTrafficSpeedLimit = (data['speedLimit'] as num?)?.toDouble() ?? (_trafficLevel == 'HEAVY' ? 20.0 : (_trafficLevel == 'MODERATE' ? 35.0 : 50.0));
+      _trafficDelayMinutes = (data['delayMinutes'] as num?)?.toInt() ?? (_trafficLevel == 'HEAVY' ? 12 : (_trafficLevel == 'MODERATE' ? 4 : 0));
+      if (data['corridors'] is List) {
+        _trafficCorridors = List<Map<String, dynamic>>.from((data['corridors'] as List).map((c) => Map<String, dynamic>.from(c as Map)));
+      }
+      notifyListeners();
+    };
+
+    SocketService.onTrafficSnapshotCallback = (list) {
+      _trafficCorridors = List<Map<String, dynamic>>.from(list.map((c) => Map<String, dynamic>.from(c as Map)));
+      notifyListeners();
+    };
+
     _initDeviceGps();
     _startFullSensorSuite();
   }
 
   void toggleDeadZoneMode() {
-    final dId = _currentDriverId ?? 'DRV-PTR-2026-001';
+    final dId = _currentDriverId ?? 'DRV-UNASSIGNED';
     final isActive = SocketService.toggleManualDeadZone(dId);
     VoiceService.speak(isActive
         ? "Dead zone peer mesh relay activated. Transmitting via nearest drivers."
@@ -619,7 +727,8 @@ class TripProvider extends ChangeNotifier {
       VoiceService.speak("No active mission in progress to hand over.");
       return;
     }
-    final dId = _currentDriverId ?? 'DRV-PTR-2026-001';
+    _isHandoverRequested = true;
+    final dId = _currentDriverId ?? 'DRV-UNASSIGNED';
     final dName = _currentDriverName ?? 'Operator';
     SocketService.emitInitiateCrossDeliveryHandover({
       'orderId': _activeOrder!.id,
@@ -639,7 +748,7 @@ class TripProvider extends ChangeNotifier {
   }
 
   void acceptCrossDeliveryOffer(Map<String, dynamic> offer) {
-    final myId = _currentDriverId ?? 'DRV-PTR-2026-001';
+    final myId = _currentDriverId ?? 'DRV-UNASSIGNED';
     final myName = _currentDriverName ?? 'Relay Driver';
     SocketService.emitAcceptCrossDeliveryHandover({
       'handoverId': offer['handoverId'],
@@ -678,9 +787,10 @@ class TripProvider extends ChangeNotifier {
       }
       if (profile.regionId.isNotEmpty) _currentRegionId = profile.regionId;
     }
-    _currentDriverId ??= (_currentProfile?.driverId.isNotEmpty == true ? _currentProfile!.driverId : 'DRV-PTR-2026-001');
-    _currentDriverName ??= (_currentProfile?.name.isNotEmpty == true ? _currentProfile!.name : 'Pranav Rao');
+    _currentDriverId ??= (_currentProfile?.driverId.isNotEmpty == true ? _currentProfile!.driverId : 'DRV-UNASSIGNED');
+    _currentDriverName ??= (_currentProfile?.name.isNotEmpty == true ? _currentProfile!.name : 'Unassigned Driver');
     _currentRegionId ??= 'puttur_taluk';
+    SocketService.setCurrentDriver(id: _currentDriverId, name: _currentDriverName);
     notifyListeners();
 
     final pos = await GpsService.getCurrentLocation();
@@ -689,7 +799,9 @@ class TripProvider extends ChangeNotifier {
       _currentLng = pos.longitude;
       _currentSpeed = pos.speed * 3.6;
       _currentHeading = pos.heading;
-      _emitIdleHeartbeat(pos.latitude, pos.longitude, _currentSpeed, _currentHeading);
+      if (_isShiftActive) {
+        _emitIdleHeartbeat(pos.latitude, pos.longitude, _currentSpeed, _currentHeading);
+      }
       notifyListeners();
     }
 
@@ -698,20 +810,18 @@ class TripProvider extends ChangeNotifier {
       _currentLng = pos.longitude;
       _currentSpeed = pos.speed * 3.6;
       _currentHeading = pos.heading;
-      if (!_isShiftActive) {
-        _emitIdleHeartbeat(pos.latitude, pos.longitude, _currentSpeed, _currentHeading);
-      }
       notifyListeners();
     });
   }
 
   void _emitIdleHeartbeat(double lat, double lng, double speed, double heading) {
+    if (!_isShiftActive) return;
     final dId = (_currentDriverId != null && _currentDriverId!.isNotEmpty && _currentDriverId != 'agent-x')
         ? _currentDriverId!
-        : (_currentProfile?.driverId.isNotEmpty == true ? _currentProfile!.driverId : 'DRV-PTR-2026-001');
+        : (_currentProfile?.driverId.isNotEmpty == true ? _currentProfile!.driverId : 'DRV-UNASSIGNED');
     final dName = (_currentDriverName != null && _currentDriverName!.isNotEmpty)
         ? _currentDriverName!
-        : (_currentProfile?.name.isNotEmpty == true ? _currentProfile!.name : 'Pranav Rao');
+        : (_currentProfile?.name.isNotEmpty == true ? _currentProfile!.name : 'Unassigned Driver');
 
     final now = DateTime.now();
     if (_lastIdleHeartbeatTime != null && now.difference(_lastIdleHeartbeatTime!).inSeconds < 4) {
@@ -719,6 +829,9 @@ class TripProvider extends ChangeNotifier {
     }
     _lastIdleHeartbeatTime = now;
     SocketService.emitGpsUpdate(
+      vehicleType: _currentProfile?.vehicleType ?? 'scooter',
+      vehiclePlate: _currentProfile?.vehiclePlateNumber ?? 'KA-19-E-2026',
+      vehicleModel: _currentProfile?.vehicleName ?? '',
       driverId: dId,
       driverName: dName,
       regionId: _currentRegionId ?? 'puttur_taluk',
@@ -847,7 +960,7 @@ class TripProvider extends ChangeNotifier {
     final profile = await LocalStorageService.getProfile();
     final dName = (profile?.name != null && profile!.name.trim().isNotEmpty)
         ? profile.name.trim()
-        : (_currentDriverName ?? 'Pranav Kumar (Agent #402)');
+        : (_currentDriverName ?? 'Field Driver (Agent #402)');
     final dPhone = (profile?.phoneNumber != null && profile!.phoneNumber.trim().isNotEmpty)
         ? profile.phoneNumber.trim()
         : '+91 98451 23098';
@@ -888,6 +1001,9 @@ class TripProvider extends ChangeNotifier {
 
     // Broadcast exact coordinates and place name to backend/admin socket immediately
     SocketService.emitGpsUpdate(
+      vehicleType: _currentProfile?.vehicleType ?? 'scooter',
+      vehiclePlate: _currentProfile?.vehiclePlateNumber ?? 'KA-19-E-2026',
+      vehicleModel: _currentProfile?.vehicleName ?? '',
       driverId: _currentDriverId,
       driverName: dName,
       regionId: _currentRegionId,
@@ -927,6 +1043,8 @@ class TripProvider extends ChangeNotifier {
     _activeOrder = order;
     _availableOrders.remove(order);
     _isTripActive = true;
+    _isHandoverRequested = false;
+    _isRoadsideBreakdownDispatched = false;
 
     if (!_isShiftActive) {
       startShift(
@@ -938,6 +1056,9 @@ class TripProvider extends ChangeNotifier {
 
     SocketService.emitJobAccepted(order.id, _currentDriverId ?? driverId ?? 'Driver');
     SocketService.emitGpsUpdate(
+      vehicleType: _currentProfile?.vehicleType ?? 'scooter',
+      vehiclePlate: _currentProfile?.vehiclePlateNumber ?? 'KA-19-E-2026',
+      vehicleModel: _currentProfile?.vehicleName ?? '',
       driverId: _currentDriverId ?? driverId,
       driverName: _currentDriverName ?? driverName ?? "Driver",
       regionId: _currentRegionId ?? regionId,
@@ -961,8 +1082,70 @@ class TripProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void rejectOrder(DeliveryOrder order) {
+  void rejectOrder(DeliveryOrder order, {String reason = 'Rejected by driver'}) {
     _availableOrders.remove(order);
+    SocketService.emitJobRejected(
+      orderId: order.id,
+      driverId: _currentDriverId,
+      reason: reason,
+    );
+    notifyListeners();
+  }
+
+  /// Cancels the currently active mission, aborts navigation, and resets driver status to standby.
+  void cancelActiveOrder({String reason = 'Cancelled by driver'}) {
+    if (_activeOrder == null) return;
+    final order = _activeOrder!;
+    final orderId = order.id;
+
+    _activeOrder = null;
+    _isTripActive = false;
+    _isHandoverRequested = false;
+    _isRoadsideBreakdownDispatched = false;
+    _activeBreakdownType = null;
+    _routeCoordinates.clear();
+
+    // Emit cancellations to backend so liveDrivers and admin dashboard are updated immediately
+    SocketService.emitOrderCancelled(
+      orderId: orderId,
+      driverId: _currentDriverId,
+      reason: reason,
+    );
+    SocketService.emitJobRejected(
+      orderId: orderId,
+      driverId: _currentDriverId,
+      reason: reason,
+    );
+
+    // Emit safe status GPS update clearing destination and items
+    SocketService.emitGpsUpdate(
+      vehicleType: _currentProfile?.vehicleType ?? 'scooter',
+      vehiclePlate: _currentProfile?.vehiclePlateNumber ?? 'KA-19-E-2026',
+      vehicleModel: _currentProfile?.vehicleName ?? '',
+      driverId: _currentDriverId,
+      driverName: _currentDriverName ?? 'Driver',
+      regionId: _currentRegionId,
+      lat: _currentLat ?? 0.0,
+      lng: _currentLng ?? 0.0,
+      speed: _currentSpeed,
+      heading: _currentHeading,
+      status: 'safe',
+      deliveryFrom: '',
+      deliveryTo: '',
+      orderItems: '',
+      destLat: null,
+      destLng: null,
+      safetyScore: _tripSafetyScore,
+      points: _totalClaimedPoints,
+      earnings: _todayEarnedIncome,
+      trips: _todayTripCount,
+      distanceToday: _todayDistanceKm,
+    );
+
+    HapticService.mediumImpact();
+    VoiceService.speak('Mission cancelled. Vehicle returned to standby.');
+    NotificationService.clearActiveOrderNotification();
+    FloatingOverlayService.hide();
     notifyListeners();
   }
 
@@ -1061,6 +1244,9 @@ class TripProvider extends ChangeNotifier {
 
     if (_isShiftActive || SocketService.isConnected) {
       SocketService.emitGpsUpdate(
+        vehicleType: _currentProfile?.vehicleType ?? 'scooter',
+        vehiclePlate: _currentProfile?.vehiclePlateNumber ?? 'KA-19-E-2026',
+        vehicleModel: _currentProfile?.vehicleName ?? '',
         driverId: _currentDriverId,
         regionId: _currentRegionId,
         lat: _currentLat ?? 0.0,
@@ -1166,7 +1352,7 @@ class TripProvider extends ChangeNotifier {
     final profile = await LocalStorageService.getProfile();
     final dName = (profile?.name != null && profile!.name.trim().isNotEmpty)
         ? profile.name.trim()
-        : (_currentDriverName ?? 'Pranav Kumar (Agent #402)');
+        : (_currentDriverName ?? 'Field Driver (Agent #402)');
     final dPhone = (profile?.phoneNumber != null && profile!.phoneNumber.trim().isNotEmpty)
         ? profile.phoneNumber.trim()
         : '+91 98451 23098';
@@ -1194,6 +1380,9 @@ class TripProvider extends ChangeNotifier {
 
     // Send exact coordinates and place name to backend
     SocketService.emitGpsUpdate(
+      vehicleType: _currentProfile?.vehicleType ?? 'scooter',
+      vehiclePlate: _currentProfile?.vehiclePlateNumber ?? 'KA-19-E-2026',
+      vehicleModel: _currentProfile?.vehicleName ?? '',
       driverId: _currentDriverId,
       driverName: dName,
       regionId: _currentRegionId,
@@ -1269,6 +1458,9 @@ class TripProvider extends ChangeNotifier {
 
     if (_isShiftActive) {
       SocketService.emitGpsUpdate(
+        vehicleType: _currentProfile?.vehicleType ?? 'scooter',
+        vehiclePlate: _currentProfile?.vehiclePlateNumber ?? 'KA-19-E-2026',
+        vehicleModel: _currentProfile?.vehicleName ?? '',
         driverId: _currentDriverId,
         regionId: _currentRegionId,
         lat: _currentLat ?? 0.0,
@@ -1412,6 +1604,8 @@ class TripProvider extends ChangeNotifier {
   double _currentSpeed = 0.0;
   double? _currentLat;
   double? _currentLng;
+  double? _lastLat;
+  double? _lastLng;
   double _currentHeading = 0.0;
   double _lastForce = 0.0;
   DateTime? _lastEmitTime;
@@ -1432,6 +1626,7 @@ class TripProvider extends ChangeNotifier {
   int get sosCountdown => _sosCountdown;
   String get crashReason => _crashReason;
   double get tripSafetyScore => _tripSafetyScore;
+  double get overallSafetyScore => _tripSafetyScore;
   double get todayDistanceKm => _todayDistanceKm;
   int get todayTripCount => _todayTripCount;
   double get currentSpeed => _currentSpeed;
@@ -1765,16 +1960,20 @@ class TripProvider extends ChangeNotifier {
   void _syncCustomGeofencesToSafetyZones() {
     _safetyZones.removeWhere((z) => z.name.startsWith('[Admin Zone] ') || _customGeofences.any((cg) => cg['name'] == z.name));
     for (var g in _customGeofences) {
-      final zLat = (g['lat'] as num?)?.toDouble() ?? 0.0;
-      final zLng = (g['lng'] as num?)?.toDouble() ?? 0.0;
+      final zLat = (g['centerLat'] as num?)?.toDouble() ?? (g['lat'] as num?)?.toDouble() ?? 0.0;
+      final zLng = (g['centerLng'] as num?)?.toDouble() ?? (g['lng'] as num?)?.toDouble() ?? 0.0;
       final zName = g['name']?.toString() ?? 'Custom Speed Zone';
       final zType = g['type']?.toString() ?? 'custom';
+      final zRadius = (g['radiusMeters'] as num?)?.toDouble() ?? (g['radius'] as num?)?.toDouble() ?? 200.0;
+      final zSpeedLimit = (g['speedLimitKph'] as num?)?.toDouble() ?? (g['speedLimit'] as num?)?.toDouble() ?? 30.0;
       if (zLat != 0.0 && zLng != 0.0) {
         _safetyZones.add(SafetyZone(
           name: zName,
           type: zType,
           lat: zLat,
           lng: zLng,
+          radiusMeters: zRadius,
+          speedLimitKph: zSpeedLimit,
         ));
       }
     }
@@ -1793,7 +1992,8 @@ class TripProvider extends ChangeNotifier {
       _isShiftActive = true;
       _startFullSensorSuite();
       _startGpsMonitoring(null);
-      onShiftStateChanged?.call(true);
+      _startLiveCameraStreaming();
+    onShiftStateChanged?.call(true);
       notifyListeners();
     } else {
       onShiftStateChanged?.call(false);
@@ -1803,6 +2003,7 @@ class TripProvider extends ChangeNotifier {
   Future<void> loadForDriver(String? driverId) async {
     final cleanId = driverId?.trim().toLowerCase();
     _currentDriverId = cleanId;
+    SocketService.setCurrentDriver(id: _currentDriverId, name: _currentDriverName);
 
     // Reset current in-memory metrics for a clean switch
     _history.clear();
@@ -1894,6 +2095,9 @@ class TripProvider extends ChangeNotifier {
     };
 
     SocketService.onVoiceBroadcastCallback = (Map<String, dynamic> data) {
+      if (!SocketService.isForCurrentDriver(data)) {
+        return;
+      }
       final msg = data['message']?.toString() ?? 'Fleet Command announcement';
       final priority = data['priority']?.toString() ?? 'WARNING';
       final adminName = data['adminName']?.toString() ?? 'Fleet Command HQ';
@@ -1981,6 +2185,9 @@ class TripProvider extends ChangeNotifier {
 
       if (_isShiftActive) {
         SocketService.emitGpsUpdate(
+          vehicleType: _currentProfile?.vehicleType ?? 'scooter',
+          vehiclePlate: _currentProfile?.vehiclePlateNumber ?? 'KA-19-E-2026',
+          vehicleModel: _currentProfile?.vehicleName ?? '',
           driverId: _currentDriverId,
           regionId: _currentRegionId,
           lat: _currentLat ?? 0.0,
@@ -2011,6 +2218,9 @@ class TripProvider extends ChangeNotifier {
 
     if (_isShiftActive) {
       SocketService.emitGpsUpdate(
+        vehicleType: _currentProfile?.vehicleType ?? 'scooter',
+        vehiclePlate: _currentProfile?.vehiclePlateNumber ?? 'KA-19-E-2026',
+        vehicleModel: _currentProfile?.vehicleName ?? '',
         driverId: _currentDriverId,
         regionId: _currentRegionId,
         lat: _currentLat ?? 0.0,
@@ -2051,6 +2261,7 @@ class TripProvider extends ChangeNotifier {
     _currentDriverId = driverId ?? savedProfile?.driverId ?? _currentDriverId;
     _currentDriverName = driverName ?? savedProfile?.name ?? _currentDriverName ?? 'Driver';
     _currentRegionId = regionId ?? savedProfile?.regionId ?? _currentRegionId ?? 'regional';
+    SocketService.setCurrentDriver(id: _currentDriverId, name: _currentDriverName);
     _saveShiftState(true);
     _startFullSensorSuite();
     _startGpsMonitoring(_currentDriverName);
@@ -2065,6 +2276,9 @@ class TripProvider extends ChangeNotifier {
         status: 'online',
         lat: _currentLat ?? 0.0,
         lng: _currentLng ?? 0.0,
+        vehicleType: _currentProfile?.vehicleType ?? 'scooter',
+        vehiclePlate: _currentProfile?.vehiclePlateNumber ?? 'KA-19-E-2026',
+        vehicleModel: _currentProfile?.vehicleName ?? '',
       );
     }
 
@@ -2082,6 +2296,7 @@ class TripProvider extends ChangeNotifier {
     _stopLiveCameraStreaming();
     onShiftStateChanged?.call(false);
 
+    SocketService.clearPendingTelemetry();
     SocketService.emitShiftStatus(
       driverId: _currentDriverId ?? '',
       regionId: _currentRegionId,
@@ -2143,7 +2358,7 @@ class TripProvider extends ChangeNotifier {
     final now = DateTime.now();
     _recordBlackBoxSample();
     _checkFatigue();
-    if (now.difference(_lastSensorNotify).inMilliseconds >= 150) { // ~6.7Hz smooth UI updates
+    if (now.difference(_lastSensorNotify).inMilliseconds >= 80) { // ~6.7Hz smooth UI updates
       _lastSensorNotify = now;
       notifyListeners();
     }
@@ -2221,9 +2436,7 @@ class TripProvider extends ChangeNotifier {
         accelX = _sensorProvider!.gForceX * 9.80665;
         accelY = _sensorProvider!.gForceY * 9.80665;
         accelZ = _sensorProvider!.gForceZ * 9.80665;
-        if (_isShiftActive) {
-          _throttledSensorNotify();
-        }
+        _throttledSensorNotify();
       }
     });
     _sensorProvider?.onCrashDetected = (reason, gForce, speedBefore) {
@@ -2231,6 +2444,11 @@ class TripProvider extends ChangeNotifier {
         _lastForce = gForce;
         if (speedBefore > 0) _previousSpeed = speedBefore;
         _triggerCrashVerification(reason);
+      }
+    };
+    _sensorProvider?.onSafetyEvent = (type, hit, tip) {
+      if (_isShiftActive) {
+        _handleSafetyEvent(type, hit);
       }
     };
     _sensorProvider?.onRoadHazardDetected = (type, zForce, lat, lng, roadName) {
@@ -2251,6 +2469,7 @@ class TripProvider extends ChangeNotifier {
 
         if (!_potholes.any((p) => (p.lat - currentPosLat).abs() < 0.0003 && (p.lng - currentPosLng).abs() < 0.0003)) {
           _potholes.insert(0, hazard);
+        _pendingHazardConfirmation = hazard;
           if (_potholes.length > 50) _potholes.removeLast();
         }
 
@@ -2284,6 +2503,9 @@ class TripProvider extends ChangeNotifier {
       final currentVib = (_sensorProvider != null && _sensorProvider!.vibrationRate != 0) ? _sensorProvider!.vibrationRate : (_lastForce > 0 ? _lastForce : _gForce);
 
       SocketService.emitGpsUpdate(
+        vehicleType: _currentProfile?.vehicleType ?? 'scooter',
+        vehiclePlate: _currentProfile?.vehiclePlateNumber ?? 'KA-19-E-2026',
+        vehicleModel: _currentProfile?.vehicleName ?? '',
         driverId: _currentDriverId,
         driverName: driverName ?? _currentDriverName ?? "Driver",
         regionId: _currentRegionId,
@@ -2360,6 +2582,7 @@ class TripProvider extends ChangeNotifier {
     if (_showSOSConfirmation) return;
     _sosCountdownTimer?.cancel();
     _showSOSConfirmation = true;
+    _isCrashDetected = true;
     _verificationStep = 1; // Step 1: Driver Safety Audio/Haptic Query
     _crashReason = reason;
     _sosCountdown = 60;
@@ -2378,10 +2601,11 @@ class TripProvider extends ChangeNotifier {
     // Step 2: Instant Telemetry & Snapshot Broadcast to Admin Dispatch
     _verificationStep = 2; // Step 2: Telemetry & Snapshot sync active
     SocketService.emitCrashAlert(
-      driverId: _currentDriverId ?? 'driver',
+      driverId: _currentDriverId ?? 'DRV-UNASSIGNED',
+      driverName: _currentDriverName ?? 'Field Operator',
       reason: reason,
-      lat: _currentLat ?? 0.0,
-      lng: _currentLng ?? 0.0,
+      lat: _currentLat ?? 12.7749,
+      lng: _currentLng ?? 75.2023,
       speedBefore: _previousSpeed > 0 ? _previousSpeed : (_currentSpeed <= 3.0 ? 0.0 : 60.0),
       speedAfter: _currentSpeed,
       gForce: _lastForce > 0 ? _lastForce : 4.5,
@@ -2475,6 +2699,47 @@ class TripProvider extends ChangeNotifier {
     }
   }
 
+  void confirmRoadHazard(String type) {
+    if (_pendingHazardConfirmation == null) return;
+    final hazard = _pendingHazardConfirmation!;
+    final updatedHazard = hazard.copyWith(
+      hazardType: type,
+      status: 'CONFIRMED',
+      confirmedByDriver: true,
+      detectionCount: (hazard.detectionCount >= 3) ? hazard.detectionCount : 3,
+    );
+
+    final idx = _potholes.indexWhere((p) => p.id == hazard.id);
+    if (idx != -1) {
+      _potholes[idx] = updatedHazard;
+    } else {
+      _potholes.insert(0, updatedHazard);
+    }
+
+    SocketService.emitConfirmRoadHazard(
+      id: hazard.id,
+      hazardType: type,
+      lat: hazard.lat,
+      lng: hazard.lng,
+      roadName: hazard.roadName,
+      driverId: _currentDriverId,
+      driverName: _currentDriverName,
+    );
+
+    final typeLabel = type == 'SPEED_HUMP' ? 'Speed Hump' : (type == 'ROAD_DAMAGE' ? 'Road Destruction' : 'Pothole');
+    VoiceService.speak("Confirmed: $typeLabel pinned on map for all drivers.");
+    NotificationService.showSafetyAlert("ROAD HAZARD CONFIRMED", "$typeLabel pinned and broadcasted to all fleet units.");
+    HapticService.mediumImpact();
+
+    _pendingHazardConfirmation = null;
+    notifyListeners();
+  }
+
+  void dismissPendingHazardConfirmation() {
+    _pendingHazardConfirmation = null;
+    notifyListeners();
+  }
+
   void _detectBehavior(UserAccelerometerEvent e) {
     if (!_isShiftActive || _currentSpeed < 28.0) return;
     if (e.y < -8.8) {
@@ -2490,29 +2755,66 @@ class TripProvider extends ChangeNotifier {
   void _handleSafetyEvent(String type, double hit) {
     if (!_isShiftActive) return;
     final now = DateTime.now();
-    final bool isCooldownActive = _lastSafetyAlertTime != null && now.difference(_lastSafetyAlertTime!).inSeconds < 20;
+    final bool isCooldownActive = _lastSafetyAlertTime != null && now.difference(_lastSafetyAlertTime!).inSeconds < 4;
 
     _tripSafetyScore = max(0.0, _tripSafetyScore - hit);
+    final int pointsLost = (hit * 10).toInt();
+    _totalClaimedPoints = max(0, _totalClaimedPoints - pointsLost);
 
     // Suppress voice and notification spam during turns and subtle road vibrations
     if (!isCooldownActive || _lastSafetyAlertType != type) {
       _lastSafetyAlertTime = now;
       _lastSafetyAlertType = type;
       VoiceService.announceDrivingWarning(type, val: hit);
-      NotificationService.showSafetyAlert("DRIVING ALERT", "$type detected. Maintain steady vehicle control.");
+      NotificationService.showSafetyAlert("DRIVING ALERT", "$type detected (-$pointsLost pts). Maintain steady vehicle control.");
     }
 
-    // Broadcast to Admin Dashboard via WebSocket
+    // Persist points locally for driver section in app
+    SharedPreferences.getInstance().then((prefs) {
+      final dKey = (_currentDriverId ?? 'default').toLowerCase();
+      prefs.setInt('sd_points_$dKey', _totalClaimedPoints);
+    });
+
+    final String cleanRuleType = type.toLowerCase().contains('brak')
+        ? 'harsh_braking'
+        : (type.toLowerCase().contains('accel')
+            ? 'rapid_accel'
+            : (type.toLowerCase().contains('swerve') || type.toLowerCase().contains('turn')
+                ? 'sharp_turn'
+                : 'driving_event'));
+
+    _journeyViolations.insert(0, RoadRuleViolation(
+      id: 'VIO-${DateTime.now().millisecondsSinceEpoch}',
+      ruleType: cleanRuleType,
+      ruleTitle: type,
+      description: "$type detected at ${_currentSpeed.toStringAsFixed(1)} km/h. Penalty: -$pointsLost pts.",
+      severity: hit >= 2.0 ? 'critical' : 'moderate',
+      speed: _currentSpeed,
+      speedLimit: 60.0,
+      roadType: 'urban',
+      roadName: 'Assigned Route',
+      lat: _currentLat ?? 12.7749,
+      lng: _currentLng ?? 75.2023,
+      timestamp: now,
+    ));
+
+    // Broadcast to Admin Dashboard via WebSocket with driver name and reduction
+    final dId = _currentDriverId ?? 'DRV-UNASSIGNED';
+    final dName = _currentDriverName ?? 'Field Operator';
     SocketService.emitRuleViolation({
-      'driverId': _currentDriverId ?? 'driver',
-      'driverName': _currentDriverName ?? 'Driver',
+      'driverId': dId,
+      'driverName': dName,
       'ruleType': type,
       'ruleTitle': type,
-      'severity': hit >= 1.0 ? 'HIGH' : 'MEDIUM',
-      'latitude': _currentLat ?? 0.0,
-      'longitude': _currentLng ?? 0.0,
+      'severity': hit >= 2.0 ? 'HIGH' : 'MEDIUM',
+      'hit': hit,
+      'pointsDeducted': pointsLost,
+      'newSafetyScore': _tripSafetyScore,
+      'newPoints': _totalClaimedPoints,
+      'latitude': _currentLat ?? 12.7749,
+      'longitude': _currentLng ?? 75.2023,
       'speed': _currentSpeed,
-      'description': "$type detected on active route.",
+      'description': "Safety Infraction: $dName committed $type (-$pointsLost pts). Score: ${_tripSafetyScore.toStringAsFixed(1)}%",
       'timestamp': DateTime.now().toIso8601String(),
     });
     notifyListeners();
@@ -2520,6 +2822,42 @@ class TripProvider extends ChangeNotifier {
 
   void _checkRoadRules(double speed, double heading, double lat, double lng) {
     if (!_isShiftActive) return;
+    WeatherService.fetchRoadWeather(lat, lng);
+
+    // 1. Advance Proximity Warning: Check approaching schools, potholes & hazards within 500m
+    final approaching = RoadRulesService.checkApproachingHazards(
+      currentLat: lat,
+      currentLng: lng,
+      cityRules: currentCityRules,
+      dynamicSchoolZones: _safetyZones,
+      knownPotholes: _potholes,
+      thresholdKm: 0.50, // 500 meters advance warning
+    );
+
+    if (approaching != null) {
+      final now = DateTime.now();
+      final hName = approaching['name']?.toString() ?? '';
+      if (_lastApproachingHazardName != hName ||
+          _lastApproachingAlertTime == null ||
+          now.difference(_lastApproachingAlertTime!).inSeconds >= 45) {
+        _lastApproachingAlertTime = now;
+        _lastApproachingHazardName = hName;
+        final msg = approaching['message']?.toString() ?? 'Caution: Approaching road hazard ahead.';
+        VoiceService.speak(msg);
+        SensorService.vibrate(duration: 500);
+        NotificationService.showSafetyAlert("500M PROXIMITY ALERT", msg);
+        _adminBroadcastBanner = "[500m RADAR] $msg";
+        notifyListeners();
+
+        Timer(const Duration(seconds: 12), () {
+          if (_adminBroadcastBanner?.startsWith("[500m RADAR]") == true) {
+            _adminBroadcastBanner = null;
+            notifyListeners();
+          }
+        });
+      }
+    }
+
     final violation = RoadRulesService.evaluateDrivingRules(
       speedKmH: speed,
       headingDegrees: heading,
@@ -2578,7 +2916,20 @@ class TripProvider extends ChangeNotifier {
       _currentSpeed = speed;
       _currentLat = pos.latitude;
       _currentLng = pos.longitude;
-      _currentHeading = pos.heading;
+      if (speed >= 2.0) {
+        if (pos.heading > 0) {
+          _currentHeading = pos.heading;
+        } else if (_lastLat != null && _lastLng != null) {
+          final dLat = pos.latitude - _lastLat!;
+          final dLng = pos.longitude - _lastLng!;
+          if ((dLat.abs() + dLng.abs()) > 0.00005) {
+            final rad = atan2(dLng, dLat);
+            _currentHeading = (rad * 180 / pi + 360) % 360;
+          }
+        }
+      }
+      _lastLat = pos.latitude;
+      _lastLng = pos.longitude;
       _sensorProvider?.updateSpeed(speed);
       _sensorProvider?.updateGpsStatus(true, speed);
       _sensorProvider?.updateLocation(pos.latitude, pos.longitude);
@@ -2844,10 +3195,10 @@ class TripProvider extends ChangeNotifier {
   void confirmSafe() {
     final dId = (_currentDriverId != null && _currentDriverId!.isNotEmpty && _currentDriverId != 'agent-x')
         ? _currentDriverId!
-        : (_currentProfile?.driverId.isNotEmpty == true ? _currentProfile!.driverId : 'DRV-PTR-2026-001');
+        : (_currentProfile?.driverId.isNotEmpty == true ? _currentProfile!.driverId : 'DRV-UNASSIGNED');
     final dName = (_currentDriverName != null && _currentDriverName!.isNotEmpty)
         ? _currentDriverName!
-        : (_currentProfile?.name.isNotEmpty == true ? _currentProfile!.name : 'Pranav Rao');
+        : (_currentProfile?.name.isNotEmpty == true ? _currentProfile!.name : 'Unassigned Driver');
 
     SocketService.emitSafetyResponse(
       driverId: dId,
@@ -2856,6 +3207,9 @@ class TripProvider extends ChangeNotifier {
 
     // Immediately transmit safe GPS telemetry packet so admin map & driver card instantly reflect SAFE status
     SocketService.emitGpsUpdate(
+      vehicleType: _currentProfile?.vehicleType ?? 'scooter',
+      vehiclePlate: _currentProfile?.vehiclePlateNumber ?? 'KA-19-E-2026',
+      vehicleModel: _currentProfile?.vehicleName ?? '',
       driverId: dId,
       driverName: dName,
       regionId: _currentRegionId ?? 'puttur_taluk',
@@ -2939,6 +3293,149 @@ class TripProvider extends ChangeNotifier {
     _currentSpeed = 0.0;
     _lastForce = impactForce;
     _triggerCrashVerification("Simulated Sudden Deceleration (${speedBefore.toInt()} → 0 km/h) & ${impactForce}G Force");
+  }
+
+  void setSimulatedSpeed(double speed) {
+    _previousSpeed = _currentSpeed;
+    _currentSpeed = speed.clamp(0.0, 160.0);
+
+    final double speedDiff = (_currentSpeed - _previousSpeed).abs();
+    if (_currentSpeed > 60) {
+      _gForce = 0.40 + (_currentSpeed - 60) * 0.02;
+    } else if (speedDiff >= 15) {
+      _gForce = 0.65 + (speedDiff / 50);
+    } else {
+      _gForce = 0.15;
+    }
+    if (_gForce > _maxGForce) _maxGForce = _gForce;
+
+    final lat = _currentLat ?? 12.7749;
+    final lng = _currentLng ?? 75.2023;
+    final heading = _currentHeading ?? 0.0;
+
+    _checkRoadRules(_currentSpeed, heading, lat, lng);
+    _checkProximityAlerts(lat, lng);
+
+    if (SocketService.isConnected) {
+      SocketService.emitGpsUpdate(
+        driverId: _currentDriverId ?? 'DRV-PUT-2026-001',
+        driverName: _currentDriverName ?? 'Field Operator',
+        lat: lat,
+        lng: lng,
+        speed: _currentSpeed,
+        heading: heading,
+      );
+    }
+    notifyListeners();
+  }
+
+  void adjustSimulatedSpeed(double delta) {
+    setSimulatedSpeed(_currentSpeed + delta);
+  }
+
+  void simulatePotholeDetection() {
+    final lat = _currentLat ?? 12.7749;
+    final lng = _currentLng ?? 75.2023;
+    final dId = _currentDriverId ?? 'DRV-PUT-2026-948';
+    final dName = _currentDriverName ?? 'Pranav';
+
+    SocketService.emitPotholeDetected(
+      driverId: dId,
+      driverName: dName,
+      lat: lat,
+      lng: lng,
+      roadName: 'NH-75 Puttur Bypass',
+    );
+    SensorService.vibrate(duration: 600);
+    VoiceService.speak("Caution! Road pothole shockwave detected. Hazard logged.");
+    NotificationService.showSafetyAlert("POTHOLE DETECTED", "18.6 m/s² Z-axis road impact recorded");
+    notifyListeners();
+  }
+
+  void simulateSchoolZoneAlert() {
+    VoiceService.speak("Caution! Entering School Zone. Speed limit 25 kilometers per hour.");
+    SensorService.vibrate(duration: 400);
+    NotificationService.showSafetyAlert("SCHOOL ZONE (25 KM/H)", "Reduce speed immediately. Crossing pedestrians ahead.");
+    notifyListeners();
+  }
+
+  void simulateHarshBraking() {
+    _tripSafetyScore = (_tripSafetyScore - 15).clamp(40.0, 100.0);
+    final lat = _currentLat ?? 12.7749;
+    final lng = _currentLng ?? 75.2023;
+    final dId = _currentDriverId ?? 'DRV-PUT-2026-948';
+    final dName = _currentDriverName ?? 'Pranav';
+
+    SocketService.emitRuleViolation({
+      'driverId': dId,
+      'driverName': dName,
+      'ruleType': 'harsh_braking',
+      'ruleTitle': 'Harsh Forward Deceleration Surge',
+      'severity': 'HIGH',
+      'speed': _currentSpeed > 0 ? _currentSpeed : 45.0,
+      'pointsDeducted': 15,
+      'newSafetyScore': _tripSafetyScore,
+      'location': {'lat': lat, 'lng': lng},
+      'timestamp': DateTime.now().toIso8601String(),
+    });
+    SensorService.vibrate(duration: 500);
+    VoiceService.speak("Harsh braking detected. Fifteen safety points deducted.");
+    NotificationService.showSafetyAlert("HARSH BRAKING", "Sudden forward deceleration surge recorded (-15 pts)");
+    notifyListeners();
+  }
+
+  WeatherCondition get currentWeather => WeatherService.currentCondition;
+
+  void triggerDrowsinessSimulation({String reason = "AI Eye-Closure EAR Detection (<0.20 for 3.2s)"}) {
+    final dId = _currentDriverId ?? 'DRV-PUT-2026-948';
+    final dName = _currentDriverName ?? 'Pranav';
+
+    VoiceService.speak("Warning! AI driver drowsiness detected. Eye aspect ratio below threshold. Pull over safely for rest.");
+    SensorService.vibrate(duration: 1000);
+    HapticService.heavyImpact();
+    NotificationService.showSafetyAlert("AI DROWSINESS DETECTED", "Driver eye aspect ratio EAR < 0.20 for 3.2s. Pull over immediately.");
+
+    SocketService.emitFatigueAlert(
+      driverId: dId,
+      driverName: dName,
+      fatigueType: reason,
+      shiftMinutes: shiftDurationMinutes > 0 ? shiftDurationMinutes : 95,
+      earValue: 0.16,
+    );
+
+    _tripSafetyScore = (_tripSafetyScore - 5).clamp(40.0, 100.0);
+    notifyListeners();
+  }
+
+  void triggerMonsoonSimulation() {
+    final dId = _currentDriverId ?? 'DRV-PUT-2026-948';
+    final dName = _currentDriverName ?? 'Pranav';
+    final lat = _currentLat ?? 12.7749;
+    final lng = _currentLng ?? 75.2023;
+
+    VoiceService.speak("Monsoon alert: Wet road surface detected. Speed ceiling reduced by 20% to prevent hydroplaning.");
+    SensorService.vibrate(duration: 400);
+    NotificationService.showSafetyAlert("MONSOON WET ROAD ADAPTATION", "Asphalt hydroplaning risk. Speed ceiling adapted -20%.");
+
+    SocketService.emitRuleViolation({
+      'driverId': dId,
+      'driverName': dName,
+      'ruleType': 'wet_road_hazard',
+      'ruleTitle': 'Monsoon Wet Asphalt Hydroplaning Risk',
+      'severity': 'MEDIUM',
+      'speed': _currentSpeed > 0 ? _currentSpeed : 42.0,
+      'speedLimit': 40,
+      'pointsDeducted': 5,
+      'newSafetyScore': _tripSafetyScore,
+      'location': {'lat': lat, 'lng': lng},
+      'timestamp': DateTime.now().toIso8601String(),
+    });
+
+    notifyListeners();
+  }
+
+  void simulateCrashSOS() {
+    simulateCrashTest(speedBefore: 55.0, impactForce: 5.2);
   }
 
   void _saveShiftState(bool isActive) async {

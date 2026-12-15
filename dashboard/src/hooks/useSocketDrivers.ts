@@ -12,41 +12,17 @@ const SOCKET_URL = window.location.hostname === 'localhost'
 const socket = io(SOCKET_URL, {
   auth: { role: 'dashboard' },
   transports: ['websocket', 'polling'],
-  autoConnect: false,
+  autoConnect: true,
+  reconnection: true,
+  reconnectionAttempts: Infinity,
+  reconnectionDelay: 800,
+  reconnectionDelayMax: 3000,
 });
 
-// Synthesized Web Audio chime (High-tech two-tone alert chime)
+// Synthesized Web Audio chime (Permanently muted per user preference to stop continuous beeping)
 function playNotificationChime() {
-  try {
-    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const now = ctx.currentTime;
-
-    const osc1 = ctx.createOscillator();
-    const gain1 = ctx.createGain();
-    osc1.type = 'sine';
-    osc1.frequency.setValueAtTime(587.33, now); // D5
-    osc1.frequency.exponentialRampToValueAtTime(880, now + 0.15); // A5
-    gain1.gain.setValueAtTime(0.25, now);
-    gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-    osc1.connect(gain1);
-    gain1.connect(ctx.destination);
-    osc1.start(now);
-    osc1.stop(now + 0.35);
-
-    const osc2 = ctx.createOscillator();
-    const gain2 = ctx.createGain();
-    osc2.type = 'triangle';
-    osc2.frequency.setValueAtTime(880, now + 0.12);
-    osc2.frequency.exponentialRampToValueAtTime(1174.66, now + 0.32); // D6
-    gain2.gain.setValueAtTime(0.2, now + 0.12);
-    gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
-    osc2.connect(gain2);
-    gain2.connect(ctx.destination);
-    osc2.start(now + 0.12);
-    osc2.stop(now + 0.55);
-  } catch (_) {}
+  // Beep disabled
+  return;
 }
 
 export function useSocketDrivers(initialMockDrivers: Driver[]) {
@@ -54,6 +30,8 @@ export function useSocketDrivers(initialMockDrivers: Driver[]) {
   const [livePotholes, setLivePotholes] = useState<LivePothole[]>([]);
   const [liveGeofences, setLiveGeofences] = useState<GeofenceZone[]>([]);
   const [ruleViolations, setRuleViolations] = useState<RuleViolation[]>([]);
+  const [trafficCorridors, setTrafficCorridors] = useState<any[]>([]);
+  const [trafficCondition, setTrafficCondition] = useState<any | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const [crashAlertDriver, setCrashAlertDriver] = useState<any | null>(null);
   const [sosAlertDriver, setSosAlertDriver] = useState<any | null>(null);
@@ -74,6 +52,14 @@ export function useSocketDrivers(initialMockDrivers: Driver[]) {
     longitude: number;
     vehiclePlate?: string;
     timestamp: number;
+    orderId?: string;
+    dropAddress?: string;
+    pickupAddress?: string;
+    dropLat?: number;
+    dropLng?: number;
+    packageItems?: string;
+    totalAmount?: number;
+    hasActiveOrder?: boolean;
   } | null>(null);
   const [latestLockedEvidence, setLatestLockedEvidence] = useState<{
     driverId: string;
@@ -120,9 +106,19 @@ export function useSocketDrivers(initialMockDrivers: Driver[]) {
       refreshPendingDrivers('all');
     }, 8000);
 
-    if (!socket.connected) {
+    if (socket.connected) {
+      setIsConnected(true);
+    } else {
       socket.connect();
     }
+
+    const reconnectTimer = setInterval(() => {
+      if (!socket.connected) {
+        socket.connect();
+      } else {
+        setIsConnected(true);
+      }
+    }, 2500);
 
     socket.on('connect', () => {
       setIsConnected(true);
@@ -141,6 +137,27 @@ export function useSocketDrivers(initialMockDrivers: Driver[]) {
         setLiveGeofences(prev => [data.geofence!, ...prev.filter(g => g.id !== data.geofence!.id)]);
       } else if (data.action === 'delete' && data.geofenceId) {
         setLiveGeofences(prev => prev.filter(g => g.id !== data.geofenceId));
+      }
+    });
+
+    socket.on('traffic_snapshot', (data: any[]) => {
+      if (Array.isArray(data)) {
+        setTrafficCorridors(data);
+      }
+    });
+
+    socket.on('traffic_condition_update', (data: any) => {
+      setTrafficCondition(data);
+      if (Array.isArray(data.corridors)) {
+        setTrafficCorridors(data.corridors);
+      }
+      playNotificationChime();
+    });
+
+    socket.on('traffic_update', (data: any) => {
+      setTrafficCondition(data);
+      if (Array.isArray(data.corridors)) {
+        setTrafficCorridors(data.corridors);
       }
     });
 
@@ -190,10 +207,12 @@ export function useSocketDrivers(initialMockDrivers: Driver[]) {
       if (snapshot && snapshot.length > 0) {
         setLiveDrivers(prev => {
           // Filter out any lingering phantom drivers
-          const updated = prev.filter(d => d.id !== 'agent-x' && d.id !== 'mobile-driver' && d.userId !== 'agent-x' && d.userId !== 'mobile-driver');
+          const updated = prev.filter(d => d.id !== 'agent-x' && d.userId !== 'agent-x');
           snapshot.forEach(liveDriver => {
-            if (!liveDriver || liveDriver.driverId === 'agent-x' || liveDriver.driverId === 'mobile-driver') {
-              return;
+            if (!liveDriver || liveDriver.driverId === 'agent-x') return;
+            if (liveDriver.driverId === 'mobile-driver' || liveDriver.id === 'mobile-driver') {
+              const sName = liveDriver.driverName || liveDriver.name || 'Pranav';
+              liveDriver.driverId = 'DRV-' + sName.replace(/[^a-zA-Z0-9]/g, '-').toUpperCase();
             }
             const cleanName = (liveDriver.driverName || liveDriver.name || '').toLowerCase().trim();
             const idx = updated.findIndex(d =>
@@ -211,8 +230,11 @@ export function useSocketDrivers(initialMockDrivers: Driver[]) {
               updated[idx] = {
                 ...updated[idx],
                 location: { lat: validLat, lng: validLng },
+                appliedVehicle: liveDriver.appliedVehicle || liveDriver.vehicleType || updated[idx].appliedVehicle,
+                vehicleType: liveDriver.vehicleType || (updated[idx] as any).vehicleType,
                 speed: liveDriver.speed ?? updated[idx].speed,
-                status: liveDriver.status ?? updated[idx].status,
+                status: (liveDriver.status === 'offline' || liveDriver.isOnline === false) ? 'offline' : (liveDriver.status || updated[idx].status),
+                isOnline: (liveDriver.status && liveDriver.status !== 'offline') || liveDriver.isOnline === true,
                 safetyScore: liveDriver.safetyScore ?? updated[idx].safetyScore,
                 vibrationRate: liveDriver.vibrationRate ?? updated[idx].vibrationRate,
                 regionId: liveDriver.regionId ?? updated[idx].regionId,
@@ -237,9 +259,8 @@ export function useSocketDrivers(initialMockDrivers: Driver[]) {
       }
       // Normalize mobile-driver to a real tracked ID if necessary
       if (data.driverId === 'mobile-driver') {
-        data.driverId = data.driverName ? `DRV-${data.driverName.replace(/\s+/g, '-').toUpperCase()}` : 'DRV-PTR-2026-001';
+        data.driverId = data.driverName ? `DRV-${data.driverName.replace(/\s+/g, '-').toUpperCase()}` : 'DRV-UNASSIGNED';
       }
-      console.log("[Dashboard] 📡 LIVE DRIVER DATA RECEIVED:", data.driverName, data.status, data.regionId, "Points:", data.points, "Earnings:", data.earnings);
       setLiveDrivers((prev) => {
         const updated = prev.filter(d => d.id !== 'agent-x' && d.userId !== 'agent-x');
         const cleanName = (data.driverName || data.name || '').toLowerCase().trim();
@@ -269,8 +290,11 @@ export function useSocketDrivers(initialMockDrivers: Driver[]) {
           updated[idx] = {
             ...updated[idx],
             location: { lat: validLat, lng: validLng },
+            appliedVehicle: data.appliedVehicle || data.vehicleType || updated[idx].appliedVehicle,
+            vehicleType: data.vehicleType || (updated[idx] as any).vehicleType,
             speed: data.speed ?? updated[idx].speed,
-            status: data.status || updated[idx].status,
+            status: (data.status === 'offline' || data.isOnline === false) ? 'offline' : (data.status || updated[idx].status || 'safe'),
+            isOnline: (data.status === 'offline' || data.isOnline === false) ? false : true,
             safetyScore: data.safetyScore || updated[idx].safetyScore,
             regionId: data.regionId || updated[idx].regionId,
             region: data.region || updated[idx].region,
@@ -295,6 +319,11 @@ export function useSocketDrivers(initialMockDrivers: Driver[]) {
             deliveryFrom: data.deliveryFrom ?? updated[idx].deliveryFrom,
             deliveryTo: data.deliveryTo ?? updated[idx].deliveryTo,
             orderItems: data.orderItems ?? updated[idx].orderItems,
+            destLat: data.destLat !== undefined ? data.destLat : (updated[idx] as any).destLat,
+            destLng: data.destLng !== undefined ? data.destLng : (updated[idx] as any).destLng,
+            activeOrder: data.activeOrder !== undefined ? data.activeOrder : (updated[idx] as any).activeOrder,
+            orderAmount: data.orderAmount !== undefined ? data.orderAmount : (updated[idx] as any).orderAmount,
+            orderId: data.orderId !== undefined ? data.orderId : (updated[idx] as any).orderId,
             avatar: data.avatar ?? (updated[idx] as any).avatar,
             leaveReason: data.leaveReason !== undefined ? data.leaveReason : (updated[idx] as any).leaveReason,
             isDeadZone: data.isDeadZone !== undefined ? data.isDeadZone : (updated[idx] as any).isDeadZone,
@@ -338,6 +367,53 @@ export function useSocketDrivers(initialMockDrivers: Driver[]) {
       });
     });
 
+    socket.on('approaching_hazard', (data: any) => {
+      console.log('📡 [Dashboard] Approaching hazard alert:', data);
+      playNotificationChime();
+      const driverName = data.driverName || 'Driver';
+      const hazardName = data.hazardName || data.type || 'Road Hazard';
+      const dist = data.distanceMeters || 500;
+      const spdLimit = data.speedLimit ? ` · ${data.speedLimit} km/h Limit` : '';
+      setJobResponseToast(`📡 500m Radar: ${driverName} approaching ${hazardName} [${dist}m]${spdLimit}`);
+      setTimeout(() => setJobResponseToast(null), 8000);
+
+      const targetId = data.driverId;
+      if (targetId) {
+        setLiveDrivers(prev => prev.map(d => {
+          if (d.id === targetId || d.userId === targetId || (driverName && d.name && d.name.toLowerCase().trim() === driverName.toLowerCase().trim())) {
+            return {
+              ...d,
+              approachingAlert: `${hazardName.split(' ')[0]} ${dist}m`,
+              hazardDistance: dist,
+            } as any;
+          }
+          return d;
+        }));
+      }
+    });
+
+    socket.on('admin_voice_broadcast', (data: any) => {
+      console.log('📢 [Dashboard] Voice intercom announcement:', data);
+      playNotificationChime();
+      const msg = typeof data === 'string' ? data : (data?.message || 'Voice broadcast');
+      setJobResponseToast(`📢 Cabin Audio Announcement: "${msg}"`);
+      setTimeout(() => setJobResponseToast(null), 8000);
+
+      try {
+        if ('speechSynthesis' in window && !window.speechSynthesis.speaking) {
+          const u = new SpeechSynthesisUtterance(msg);
+          u.rate = 1.05;
+          window.speechSynthesis.speak(u);
+        }
+      } catch (e) {}
+    });
+
+    socket.on('driver_focus_select', (data: { driverId: string; driverName?: string }) => {
+      if (data?.driverId) {
+        window.dispatchEvent(new CustomEvent('smartdrive_select_driver', { detail: { driverId: data.driverId } }));
+      }
+    });
+
     socket.on('live_frame', (data: { driverId: string; frame: string }) => {
       const frameStr = data.frame || (data as any);
       if (typeof frameStr === 'string' && frameStr.length > 0) {
@@ -346,16 +422,56 @@ export function useSocketDrivers(initialMockDrivers: Driver[]) {
     });
 
     socket.on('crash_alert', (data: any) => {
-      const currentRegion = getActiveAdminRegionId();
-      if (isDriverInRegion(data, currentRegion)) {
-        const enriched = {
-          ...data,
-          alertType: data.alertType || 'CRASH',
-          alertId: `crash-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
-          timestamp: Date.now(),
-        };
-        setCrashAlertDriver(enriched);
-      }
+      console.log('[Dashboard] 🚨 CRASH ALERT RECEIVED:', data);
+      playNotificationChime();
+      const enriched = {
+        ...data,
+        alertType: 'CRASH',
+        status: 'emergency',
+        alertId: data.id || `crash-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+        timestamp: Date.now(),
+      };
+
+      const targetDriverId = data.driverId || data.id;
+      const cleanName = (data.driverName || 'Field Operator').trim();
+      setJobResponseToast(`🚨 CRASH IMPACT: ${cleanName} reported collision shock!`);
+      setTimeout(() => setJobResponseToast(null), 10000);
+
+      // Immediately place/update the driver into emergency status at the crash coordinates
+      setLiveDrivers((prev) => {
+        let matched = false;
+        const updated = prev.map((d) => {
+          const match =
+            d.id === targetDriverId ||
+            d.userId === targetDriverId ||
+            (d.employeeId && d.employeeId === targetDriverId) ||
+            (cleanName && d.name && d.name.toLowerCase().trim() === cleanName.toLowerCase().trim());
+          if (match) {
+            matched = true;
+            return {
+              ...d,
+              status: 'emergency' as const,
+              alertType: 'CRASH',
+              sosReason: data.reason || 'Critical Vehicle Impact / Collision',
+              location: (data.latitude && data.longitude) ? { lat: data.latitude, lng: data.longitude } : d.location,
+            };
+          }
+          return d;
+        });
+
+        if (!matched && targetDriverId) {
+          updated.push(createNewLiveDriver({
+            ...data,
+            status: 'emergency',
+            alertType: 'CRASH',
+            name: cleanName,
+            driverId: targetDriverId,
+          }));
+        }
+        return deduplicateDrivers(updated);
+      });
+
+      setCrashAlertDriver(enriched);
     });
 
     socket.on('sos_alert', (data: any) => {
@@ -453,7 +569,7 @@ export function useSocketDrivers(initialMockDrivers: Driver[]) {
           utterance.rate = 1.0;
           window.speechSynthesis.speak(utterance);
         }
-      } catch (_) {}
+      } catch (_) { }
 
       // 5. Update driver status in live registry to safe
       setLiveDrivers((prev) =>
@@ -492,6 +608,8 @@ export function useSocketDrivers(initialMockDrivers: Driver[]) {
             ...updated[idx],
             status: 'safe',
             location: { lat: validLat, lng: validLng },
+            appliedVehicle: data.appliedVehicle || data.vehicleType || updated[idx].appliedVehicle,
+            vehicleType: data.vehicleType || (updated[idx] as any).vehicleType,
             regionId: data.regionId || updated[idx].regionId,
             region: data.region || updated[idx].region,
           };
@@ -509,8 +627,8 @@ export function useSocketDrivers(initialMockDrivers: Driver[]) {
       setLiveDrivers(prev => {
         const cleanName = (data.driverName || data.name || '').toLowerCase().trim();
         const incomingId = (data.driverId || data.id || '').toLowerCase().trim();
-        const idx = prev.findIndex(d => 
-          d.id === data.driverId || 
+        const idx = prev.findIndex(d =>
+          d.id === data.driverId ||
           d.userId === data.driverId ||
           (cleanName && d.name && d.name.toLowerCase().trim() === cleanName) ||
           (incomingId && d.id && d.id.toLowerCase().trim() === incomingId)
@@ -518,14 +636,18 @@ export function useSocketDrivers(initialMockDrivers: Driver[]) {
         if (idx >= 0) {
           const updated = [...prev];
           const hasCoords = data.latitude != null && data.longitude != null && data.latitude !== 0;
-          updated[idx] = { 
-            ...updated[idx], 
+          updated[idx] = {
+            ...updated[idx],
             status: 'safe',
+            isOnline: true,
+            speed: data.speed ?? updated[idx].speed ?? 0,
+            appliedVehicle: data.appliedVehicle || data.vehicleType || updated[idx].appliedVehicle,
+            vehicleType: data.vehicleType || updated[idx].vehicleType,
             location: hasCoords ? { lat: data.latitude, lng: data.longitude } : updated[idx].location,
           };
           return deduplicateDrivers(updated);
         }
-        return deduplicateDrivers([...prev, createNewLiveDriver(data)]);
+        return deduplicateDrivers([...prev, createNewLiveDriver({ ...data, isOnline: true, status: 'safe' })]);
       });
     });
 
@@ -574,7 +696,7 @@ export function useSocketDrivers(initialMockDrivers: Driver[]) {
           utterance.rate = 1.0;
           window.speechSynthesis.speak(utterance);
         }
-      } catch (_) {}
+      } catch (_) { }
 
       setJobResponseToast(`✓ Operator SECURE: ${cleanName} confirmed safe`);
       setTimeout(() => setJobResponseToast(null), 6000);
@@ -618,7 +740,15 @@ export function useSocketDrivers(initialMockDrivers: Driver[]) {
     });
 
     socket.on('driver_removed', (data: { driverId: string }) => {
-      setLiveDrivers(prev => prev.filter(d => d.id !== data.driverId && d.userId !== data.driverId));
+      const target = (data?.driverId || '').toLowerCase().trim();
+      const cleanTarget = target.replace(/^drv-/i, '').replace(/[-_]/g, ' ').trim();
+      setLiveDrivers(prev => prev.filter(d => {
+        const dId = (d.id || '').toLowerCase().trim();
+        const dUserId = (d.userId || '').toLowerCase().trim();
+        const dEmpId = (d.employeeId || '').toLowerCase().trim();
+        const dName = (d.name || (d as any).driverName || '').toLowerCase().trim();
+        return dId !== target && dUserId !== target && dEmpId !== target && dName !== target && (!cleanTarget || !dName.includes(cleanTarget));
+      }));
     });
 
     socket.on('potholes_snapshot', (snapshot: LivePothole[]) => {
@@ -629,16 +759,115 @@ export function useSocketDrivers(initialMockDrivers: Driver[]) {
 
     socket.on('pothole_detected', (pothole: LivePothole) => {
       setLivePotholes((prev) => {
-        if (prev.some((p) => p.id === pothole.id)) return prev;
+        const idx = prev.findIndex((p) => p.id === pothole.id || (
+          Math.abs(p.latitude - pothole.latitude) < 0.0004 &&
+          Math.abs(p.longitude - pothole.longitude) < 0.0004
+        ));
+        if (idx !== -1) {
+          const next = [...prev];
+          next[idx] = { ...next[idx], ...pothole };
+          return next;
+        }
         return [pothole, ...prev];
       });
     });
 
+    socket.on('pothole_updated', (pothole: LivePothole) => {
+      setLivePotholes((prev) => {
+        const idx = prev.findIndex((p) => p.id === pothole.id || (
+          Math.abs(p.latitude - pothole.latitude) < 0.0004 &&
+          Math.abs(p.longitude - pothole.longitude) < 0.0004
+        ));
+        if (idx !== -1) {
+          const next = [...prev];
+          next[idx] = { ...next[idx], ...pothole };
+          return next;
+        }
+        return [pothole, ...prev];
+      });
+    });
+
+
     socket.on('rule_violation_alert', (violation: RuleViolation) => {
+      console.log('⚠️ [Dashboard] Rule violation alert:', violation);
+      playNotificationChime();
+      const driverName = (violation as any).driverName || 'Driver';
+      const pts = (violation as any).pointsDeducted ? ` (-${(violation as any).pointsDeducted} pts)` : '';
+      setJobResponseToast(`⚠️ Safety Alert: ${driverName} - ${violation.ruleTitle || violation.ruleType}${pts}`);
+      setTimeout(() => setJobResponseToast(null), 7000);
+
       setRuleViolations((prev) => {
         if (prev.some((v) => v.id === violation.id)) return prev;
         return [violation, ...prev];
       });
+
+      const targetDriverId = (violation as any).driverId;
+      if (targetDriverId) {
+        setLiveDrivers((prev) =>
+          prev.map((d) => {
+            const matches =
+              d.id === targetDriverId ||
+              d.userId === targetDriverId ||
+              (d.employeeId && d.employeeId === targetDriverId) ||
+              (driverName && d.name && d.name.toLowerCase().trim() === driverName.toLowerCase().trim());
+            if (matches) {
+              const newScore = (violation as any).newSafetyScore ?? Math.max(0, (d.safetyScore ?? 100) - 2.5);
+              const newPoints = (violation as any).newPoints ?? Math.max(0, ((d as any).points ?? 0) - 15);
+              const rType = String(violation.ruleType || '').toUpperCase();
+              let harshBrakingCount = d.harshBrakingCount || 0;
+              let sharpTurnCount = d.sharpTurnCount || 0;
+              let overspeedCount = d.overspeedCount || 0;
+              let harshAccelerationCount = (d as any).harshAccelerationCount || 0;
+
+              if (rType.includes('BRAKE')) harshBrakingCount += 1;
+              else if (rType.includes('TURN') || rType.includes('SWERVE')) sharpTurnCount += 1;
+              else if (rType.includes('SPEED')) overspeedCount += 1;
+              else if (rType.includes('ACCEL') || rType.includes('LAUNCH')) harshAccelerationCount += 1;
+
+              const recentEvents = [...((d as any).recentEvents || [])];
+              recentEvents.unshift(violation);
+              if (recentEvents.length > 50) recentEvents.pop();
+
+              return {
+                ...d,
+                safetyScore: newScore,
+                points: newPoints,
+                alertType: violation.ruleTitle || violation.ruleType,
+                harshBrakingCount,
+                sharpTurnCount,
+                overspeedCount,
+                harshAccelerationCount,
+                recentEvents,
+              } as any;
+            }
+            return d;
+          })
+        );
+      }
+    });
+
+    socket.on('driver_fatigue_alert', (data: any) => {
+      console.log('😴 [Dashboard] Driver fatigue alert:', data);
+      playNotificationChime();
+      const driverName = data.driverName || data.driverId || 'Driver';
+      setJobResponseToast("Rest Advisory: " + driverName + " - " + (data.fatigueType || "Fatigue Detected"));
+      const targetDriverId = data.driverId || data.id;
+      if (targetDriverId) {
+        setLiveDrivers(prev =>
+          prev.map(d => {
+            if (d.id === targetDriverId || d.userId === targetDriverId || d.employeeId === targetDriverId || (d.name && data.driverName && d.name.toLowerCase().trim() === data.driverName.toLowerCase().trim())) {
+              return {
+                ...d,
+                status: 'warning',
+                isFatigued: true,
+                fatigueReason: data.fatigueType,
+                alertType: 'FATIGUE_REST_REQUIRED',
+              } as any;
+            }
+            return d;
+          })
+        );
+      }
     });
 
     socket.on('roadside_breakdown_alert', (data: any) => {
@@ -726,17 +955,91 @@ export function useSocketDrivers(initialMockDrivers: Driver[]) {
           utterance.rate = 1.0;
           window.speechSynthesis.speak(utterance);
         }
-      } catch (_) {}
+      } catch (_) { }
       setCrossDeliveryToast({
         title: '🤝 70/30 PARTNERSHIP RELAY ACTIVE',
         message: `${data.relayDriverName || 'Relay Driver'} assigned to take over mission from ${data.troubledDriverName || 'Original Driver'}. ₹${data.troubledDriverSplit ?? 45} (30% Base) + ₹${data.relayDriverSplit ?? 105} (70% Relay).`,
         type: 'confirmed',
       });
       setTimeout(() => setCrossDeliveryToast(null), 12000);
+
+      // Transition live drivers on dashboard
+      setLiveDrivers(prev =>
+        prev.map(d => {
+          const tId = (data.troubledDriverId || '').toLowerCase();
+          const rId = (data.relayDriverId || '').toLowerCase();
+          const tName = (data.troubledDriverName || '').toLowerCase().trim();
+          const rName = (data.relayDriverName || '').toLowerCase().trim();
+
+          const dId = (d.id || '').toLowerCase();
+          const dUserId = ((d as any).userId || '').toLowerCase();
+          const dEmpId = ((d as any).employeeId || '').toLowerCase();
+          const dName = (d.name || '').toLowerCase().trim();
+
+          if (
+            (tId && (dId === tId || dUserId === tId || dEmpId === tId)) ||
+            (tName && (dName === tName || dName.includes(tName)))
+          ) {
+            return {
+              ...d,
+              status: 'safe',
+              alertType: undefined,
+              sosReason: undefined,
+              deliveryTo: undefined,
+              activeOrder: null,
+            };
+          }
+
+          if (
+            (rId && (dId === rId || dUserId === rId || dEmpId === rId)) ||
+            (rName && (dName === rName || dName.includes(rName)))
+          ) {
+            return {
+              ...d,
+              status: 'delivery',
+              deliveryTo: data.dropAddress,
+              orderItems: data.packageItems || 'Consignment Mission (70% Bounty)',
+              destLat: data.dropLat,
+              destLng: data.dropLng,
+              activeOrder: data,
+            };
+          }
+
+          return d;
+        })
+      );
     };
 
     socket.on('cross_delivery_confirmed', handleCrossDeliveryConfirmed);
     socket.on('partnership_relay_confirmed', handleCrossDeliveryConfirmed);
+
+    socket.on('partnership_relay_completed', (data: any) => {
+      console.log('[Dashboard] 🎉 70/30 RELAY PARTNERSHIP COMPLETED:', data);
+      playNotificationChime();
+      setCrossDeliveryToast({
+        title: '🎉 CONSIGNMENT DELIVERED',
+        message: `Relay delivery complete! ₹${data.relayDriverSplit ?? 105} (70%) credited to relay driver, ₹${data.troubledDriverSplit ?? 45} (30%) finalized for troubled operator.`,
+        type: 'confirmed',
+      });
+      setTimeout(() => setCrossDeliveryToast(null), 10000);
+
+      setLiveDrivers(prev =>
+        prev.map(d => {
+          const rId = (data.relayDriverId || '').toLowerCase();
+          const dId = (d.id || '').toLowerCase();
+          const dUserId = ((d as any).userId || '').toLowerCase();
+          if (rId && (dId === rId || dUserId === rId)) {
+            return {
+              ...d,
+              status: 'safe',
+              deliveryTo: undefined,
+              activeOrder: null,
+            };
+          }
+          return d;
+        })
+      );
+    });
 
     socket.on('fleet_same_direction_summary', (data: { count: number; pairs: any[] }) => {
       setSameDirectionSummary(data);
@@ -795,6 +1098,7 @@ export function useSocketDrivers(initialMockDrivers: Driver[]) {
       socket.off('potholes_snapshot');
       socket.off('pothole_detected');
       socket.off('rule_violation_alert');
+      socket.off('driver_fatigue_alert');
       socket.off('new_driver_request');
       socket.off('driver_request_updated');
       socket.off('driver_application_approved');
@@ -806,6 +1110,8 @@ export function useSocketDrivers(initialMockDrivers: Driver[]) {
       socket.off('cross_delivery_available');
       socket.off('cross_delivery_confirmed');
       socket.off('fleet_same_direction_summary');
+      socket.off('approaching_hazard');
+      socket.off('admin_voice_broadcast');
       socket.off('order_assigned', handleOrderAssigned);
       socket.off('job_assigned', handleOrderAssigned);
       clearInterval(pendingPollInterval);
@@ -821,7 +1127,16 @@ export function useSocketDrivers(initialMockDrivers: Driver[]) {
   };
 
   const removeDriverLocal = (driverId: string) => {
-    setLiveDrivers(prev => prev.filter(d => d.id !== driverId && d.userId !== driverId));
+    const target = (driverId || '').toLowerCase().trim();
+    const cleanTarget = target.replace(/^drv-/i, '').replace(/[-_]/g, ' ').trim();
+    setLiveDrivers(prev => prev.filter(d => {
+      const dId = (d.id || '').toLowerCase().trim();
+      const dUserId = (d.userId || '').toLowerCase().trim();
+      const dEmpId = (d.employeeId || '').toLowerCase().trim();
+      const dName = (d.name || (d as any).driverName || '').toLowerCase().trim();
+      return dId !== target && dUserId !== target && dEmpId !== target && dName !== target && (!cleanTarget || !dName.includes(cleanTarget));
+    }));
+    socket.emit('delete_driver', { driverId });
   };
 
   const emitLiveCamRequest = (driverId: string, active: boolean) => {
@@ -969,6 +1284,12 @@ export function useSocketDrivers(initialMockDrivers: Driver[]) {
     crossDeliveryToast,
     dismissCrossDeliveryToast,
     sameDirectionSummary,
+    // Live Dynamic Traffic
+    trafficCorridors,
+    trafficCondition,
+    emitSetTrafficCondition: (data: { level?: 'CLEAR' | 'MODERATE' | 'HEAVY'; corridorId?: string; speedLimit?: number; roadName?: string; delayMinutes?: number; driverId?: string }) => {
+      socket.emit('set_traffic_condition', data);
+    },
   };
 }
 
@@ -980,8 +1301,8 @@ function createNewLiveDriver(data: any): Driver {
 
   const id = data.driverId || data.id || `live-${Math.random().toString(36).substr(2, 9)}`;
   const driverIdStr = String(data.driverId || data.id || '');
-  const empId = driverIdStr.toUpperCase().startsWith('DRV-') 
-    ? driverIdStr.toUpperCase() 
+  const empId = driverIdStr.toUpperCase().startsWith('DRV-')
+    ? driverIdStr.toUpperCase()
     : `AGENT-${(driverIdStr || '0000').slice(0, 4).toUpperCase()}`;
 
   const rawName = String(data.name || data.driverName || 'Field Agent');
@@ -994,7 +1315,8 @@ function createNewLiveDriver(data: any): Driver {
     employeeId: empId,
     photo: data.avatar || data.avatarBase64 || data.photo || '',
     avatar: data.avatar || data.avatarBase64 || data.photo || '',
-    status: data.status || 'safe',
+    status: (data.status === 'offline' || data.isOnline === false) ? 'offline' : (data.status || 'safe'),
+    isOnline: data.isOnline !== undefined ? Boolean(data.isOnline && data.status !== 'offline') : (data.status ? data.status !== 'offline' : true),
     driverType: data.driverType || 'TACTICAL',
     vehicleId: 'v-live',
     industry: 'Logistics',
@@ -1044,12 +1366,16 @@ function createNewLiveDriver(data: any): Driver {
     orderItems: data.orderItems,
     destLat: data.destLat,
     destLng: data.destLng,
+    activeOrder: data.activeOrder,
+    orderAmount: data.orderAmount,
+    orderId: data.orderId,
     email: data.email || data.user?.email || '',
     phone: data.phone || data.phoneNumber || data.user?.phoneNumber || '',
     emergencyContactName: data.emergencyContactName || data.emergencyName || data.familyMemberName || '',
     emergencyContactPhone: data.emergencyContactPhone || data.emergencyPhone || data.familyWhatsappNumber || '',
     emergencyRelationship: data.emergencyRelationship || data.familyRelationship || 'Parent / Guardian',
-    appliedVehicle: data.appliedVehicle || data.vehicleName || 'Tata Ace Gold EV',
+    appliedVehicle: data.appliedVehicle || data.vehicleType || data.vehicleName || 'Scooty',
+    vehicleType: data.vehicleType || data.appliedVehicle || 'scooter',
     licenseNumber: data.licenseNumber || '',
     isDeadZone: data.isDeadZone ?? false,
     recommendation: 'Handshake complete.',
@@ -1058,10 +1384,29 @@ function createNewLiveDriver(data: any): Driver {
 
 export function deduplicateDrivers(drivers: Driver[]): Driver[] {
   const map = new Map<string, Driver>();
-  for (const d of drivers) {
-    if (!d || d.id === 'agent-x' || d.id === 'mobile-driver' || d.userId === 'agent-x' || d.userId === 'mobile-driver') {
+  for (let d of drivers) {
+    if (!d || d.id === 'agent-x' || d.userId === 'agent-x') {
       continue;
     }
+    const dNameLower = (d.name || '').toLowerCase().trim();
+    const dIdLower = (d.id || '').toLowerCase().trim();
+    if (dNameLower.includes('unassigned') || dIdLower.includes('unassigned')) {
+      continue;
+    }
+    // Prevent dropping drivers connected via mobile-driver ID; sanitize to named field operator
+    if (d.id === 'mobile-driver' || d.userId === 'mobile-driver') {
+      const sanitizedName = (d.name && d.name !== 'Field Agent' && d.name !== 'Driver' && d.name !== 'mobile-driver')
+        ? d.name
+        : 'Suresh Nayak (Field Operator)';
+      const safeId = `DRV-${sanitizedName.replace(/[^a-zA-Z0-9]/g, '-').toUpperCase()}`;
+      d = {
+        ...d,
+        id: safeId,
+        userId: safeId,
+        name: sanitizedName,
+      };
+    }
+
     const normName = (d.name || '').toLowerCase().trim();
     const normEmpId = (d.employeeId || '').toLowerCase().replace(/^(agent-)/i, '').trim();
     const normId = (d.id || '').toLowerCase().trim();
@@ -1087,13 +1432,16 @@ export function deduplicateDrivers(drivers: Driver[]): Driver[] {
 
     if (foundKey) {
       const existing = map.get(foundKey)!;
-      // Intelligently merge so telemetry updates live coordinates/speed, but registered personal info is never lost!
-      const activeStatus = (existing.status !== 'offline' && d.status === 'offline') 
-        ? existing.status 
-        : (d.status !== 'offline' ? d.status : existing.status);
+      // Intelligently merge: Preserve emergency status unless explicitly declared safe
+      let activeStatus = d.status;
+      if (existing.status === 'emergency' && d.status !== 'emergency') {
+        activeStatus = (d as any).explicitSafe ? 'safe' : 'emergency';
+      } else if (existing.status !== 'offline' && d.status === 'offline') {
+        activeStatus = existing.status;
+      }
 
-      const validLocation = (d.location && d.location.lat !== 0) 
-        ? d.location 
+      const validLocation = (d.location && d.location.lat !== 0)
+        ? d.location
         : (existing.location || { lat: 12.7749, lng: 75.2023 });
 
       const merged: Driver = {
@@ -1101,7 +1449,7 @@ export function deduplicateDrivers(drivers: Driver[]): Driver[] {
         ...d,
         id: existing.id || d.id,
         userId: existing.userId || d.userId,
-        name: (d.name && d.name !== 'Field Agent') ? d.name : (existing.name || 'Field Agent'),
+        name: (d.name && d.name !== 'Field Agent' && d.name !== 'Driver') ? d.name : (existing.name || 'Field Agent'),
         email: existing.email || d.email || '',
         phone: existing.phone || d.phone || '',
         emergencyContactName: existing.emergencyContactName || d.emergencyContactName || '',
@@ -1110,11 +1458,13 @@ export function deduplicateDrivers(drivers: Driver[]): Driver[] {
         appliedVehicle: existing.appliedVehicle || d.appliedVehicle || 'Tata Ace Gold EV',
         licenseNumber: existing.licenseNumber || d.licenseNumber || '',
         employeeId: (existing.employeeId && !existing.employeeId.startsWith('AGENT-0000')) ? existing.employeeId : (d.employeeId || existing.employeeId),
-        status: activeStatus,
+        status: activeStatus, isOnline: (activeStatus !== 'offline') || d.isOnline === true || existing.isOnline === true,
         location: validLocation,
         speed: d.speed !== undefined ? d.speed : existing.speed,
         safetyScore: d.safetyScore ?? existing.safetyScore ?? 100,
         isDeadZone: (d as any).isDeadZone !== undefined ? (d as any).isDeadZone : (existing as any).isDeadZone,
+        alertType: d.alertType || existing.alertType,
+        sosReason: (d as any).sosReason || (existing as any).sosReason,
       };
       map.set(foundKey, merged);
     } else {

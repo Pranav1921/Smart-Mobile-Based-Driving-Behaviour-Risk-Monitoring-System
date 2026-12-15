@@ -69,6 +69,7 @@ function AppContent() {
     crossDeliveryToast,
     dismissCrossDeliveryToast,
     initiateCrossDelivery,
+    socket,
   } = useSocket()
   const [isAlertDismissed, setIsAlertDismissed] = useState<boolean>(false)
   const [dismissedIncidentId, setDismissedIncidentId] = useState<string | null>(null)
@@ -125,9 +126,9 @@ function AppContent() {
     breakdownAlert?.driverName || 
     crashAlertDriver?.driverName || 
     emergencyDriver?.name || 
-    'Pranav'
+    'Driver'
   )
-  const cleanDriverName = rawDriverName.replace(/\s+applicant$/i, '').trim() || 'Pranav'
+  const cleanDriverName = rawDriverName.replace(/\s+applicant$/i, '').trim() || 'Driver'
   const activeDriverId = 
     sosAlertDriver?.driverId || 
     breakdownAlert?.driverId || 
@@ -230,67 +231,63 @@ function AppContent() {
   }
 
   const handleOpenProtocolModal = () => {
-    let target = liveDrivers.find(d => d.id === activeDriverId || d.userId === activeDriverId)
-    if (!target && emergencyDriver) target = emergencyDriver
-    if (!target && activeIncident) {
-      target = {
-        id: activeDriverId || 'emergency-driver',
-        userId: activeDriverId || 'emergency-driver',
-        name: cleanDriverName,
-        employeeId: `AGENT-${(activeDriverId || '0000').slice(0, 4).toUpperCase()}`,
-        status: 'emergency',
-        driverType: 'TACTICAL',
-        vehicleId: 'v-live',
-        industry: 'Logistics',
-        fleet: 'Smart Fleet Tactical',
-        safetyScore: 0,
-        riskScore: 95,
-        crashProbability: 90,
-        speed: 0,
-        location: { lat: activeLat, lng: activeLng },
-        locationName: 'Puttur Sector',
-        photo: '',
-        heading: 0,
-        route: [],
-        distanceToday: 0,
-        tripDurationMin: 0,
-        drivingHours: 0,
-        trips: 0,
-        battery: 100,
-        internet: 100,
-        gps: true,
-        camera: false,
-        sensors: true,
-        ble: false,
-        overspeedCount: 0,
-        harshBrakingCount: 0,
-        sharpTurnCount: 0,
-        points: 0,
-        earnings: 0,
-        weeklyTrend: 0,
-        monthlyTrend: 0,
-        drivingStyle: 'Tactical',
-        aggressive: 0,
-        recommendation: 'Emergency SOS protocol active.',
-      } as Driver
-    }
-    if (!target && liveDrivers.length > 0) target = liveDrivers[0]
-    setSelectedProtocolDriver(target || null)
+    // Navigate directly to the dedicated Crash Investigation / Emergency Center
+    const targetId = activeDriverId || (emergencyDriver?.id) || (liveDrivers[0]?.id) || 'live'
+    setSelectedProtocolDriver(null)
+    setIsAlertDismissed(true)
+    navigate(`/investigation?driverId=${encodeURIComponent(targetId)}`)
   }
 
   const handleInitiateCrossDelivery = () => {
     if (!activeDriverId) return
     initiateCrossDelivery(activeDriverId, {
-      orderId: matchedDriver?.activeOrder?.orderId || `ORD-${Date.now().toString().slice(-4)}`,
+      orderId: matchedDriver?.activeOrder?.orderId || breakdownAlert?.orderId || `ORD-${Date.now().toString().slice(-4)}`,
       troubledDriverName: cleanDriverName,
-      pickupAddress: matchedDriver?.deliveryFrom || 'Puttur Logistics Hub',
-      dropAddress: matchedDriver?.deliveryTo || 'Mangaluru Port Gate 4',
-      dropLat: matchedDriver?.destLat || 12.8700,
-      dropLng: matchedDriver?.destLng || 74.8800,
-      packageItems: matchedDriver?.orderItems || 'Cold Chain Cargo Delivery',
+      pickupAddress: matchedDriver?.deliveryFrom || breakdownAlert?.pickupAddress || 'Puttur Logistics Hub',
+      dropAddress: matchedDriver?.deliveryTo || breakdownAlert?.dropAddress || 'Mangaluru Port Gate 4',
+      dropLat: matchedDriver?.destLat || breakdownAlert?.dropLat || 12.8700,
+      dropLng: matchedDriver?.destLng || breakdownAlert?.dropLng || 74.8800,
+      packageItems: matchedDriver?.orderItems || breakdownAlert?.packageItems || 'Cold Chain Cargo Delivery',
       totalAmount: 100,
-      reason: isSos ? 'Driver Emergency SOS' : isCrash ? 'Vehicle Collision Impact' : 'Roadside Breakdown Assistance',
+      reason: isSos ? 'Driver Emergency SOS' : isCrash ? 'Vehicle Collision Impact' : (breakdownAlert?.issueType ? `Vehicle Breakdown: ${breakdownAlert.issueType}` : 'Roadside Breakdown Assistance'),
     })
+    setCrossDeliveryInitiated(true)
+    setTimeout(() => setCrossDeliveryInitiated(false), 5000)
+  }
+
+  const handleAutoAssignRelayPartner = () => {
+    if (!socket) return
+    const reliefCandidate = liveDrivers.find(d => 
+      d.id !== activeDriverId && 
+      d.userId !== activeDriverId && 
+      d.status !== 'emergency'
+    ) || {
+      id: 'DRV-PUT-2026-334',
+      name: 'Rajesh Kumar',
+    }
+
+    const orderId = matchedDriver?.activeOrder?.orderId || breakdownAlert?.orderId || `ORD-RELAY-${Date.now().toString().slice(-4)}`
+    const dropAddress = matchedDriver?.deliveryTo || breakdownAlert?.dropAddress || 'KSRTC Bus Stand Road, Near City Center'
+    const totalFee = 150
+    const troubledSplit = 45
+    const relaySplit = 105
+
+    const payload = {
+      orderId,
+      troubledDriverId: activeDriverId || 'mobile-driver',
+      troubledDriverName: cleanDriverName,
+      relayDriverId: reliefCandidate.id,
+      relayDriverName: reliefCandidate.name || 'Rajesh Kumar',
+      pickupAddress: matchedDriver?.deliveryFrom || breakdownAlert?.pickupAddress || 'Breakdown Vehicle Location (NH-275)',
+      dropAddress,
+      dropLat: matchedDriver?.destLat || breakdownAlert?.dropLat || 12.7749,
+      dropLng: matchedDriver?.destLng || breakdownAlert?.dropLng || 75.2023,
+      totalAmount: totalFee,
+      packageItems: matchedDriver?.orderItems || breakdownAlert?.packageItems || 'Urgent Consignment Parcel',
+      reason: isBreakdown ? `Vehicle Breakdown: ${breakdownAlert?.issueType || 'Mechanical Stall'}` : 'Admin Partnership Dispatch',
+    }
+
+    socket.emit('admin_assign_partnership_relay', payload)
     setCrossDeliveryInitiated(true)
     setTimeout(() => setCrossDeliveryInitiated(false), 5000)
   }
@@ -546,18 +543,28 @@ function AppContent() {
             <div className="text-[10px] text-cyan-100/90 leading-tight">
               Order parcel can be relayed to nearest passing driver. 30% base retained by troubled operator, 70% earned by relay driver upon drop.
             </div>
-            <button
-              onClick={handleInitiateCrossDelivery}
-              disabled={crossDeliveryInitiated}
-              className={`py-2 px-3 rounded-lg font-black text-[10px] uppercase tracking-wider flex items-center justify-center gap-1.5 transition shadow active:scale-95 cursor-pointer ${
-                crossDeliveryInitiated
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white shadow-cyan-900/30'
-              }`}
-            >
-              <Truck size={12} />
-              <span>{crossDeliveryInitiated ? '✓ Cross-Delivery Broadcasted to Nearby Fleets' : '🤝 Initiate Cross-Delivery (30% You / 70% Relay)'}</span>
-            </button>
+            <div className="grid grid-cols-2 gap-2 mt-0.5">
+              <button
+                onClick={handleInitiateCrossDelivery}
+                disabled={crossDeliveryInitiated}
+                className={`py-2 px-3 rounded-lg font-black text-[10px] uppercase tracking-wider flex items-center justify-center gap-1.5 transition shadow active:scale-95 cursor-pointer ${
+                  crossDeliveryInitiated
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white shadow-cyan-900/30'
+                }`}
+              >
+                <Truck size={12} />
+                <span>{crossDeliveryInitiated ? '✓ Broadcasted' : '🤝 Broadcast 30/70'}</span>
+              </button>
+              <button
+                onClick={handleAutoAssignRelayPartner}
+                className="py-2 px-3 rounded-lg font-black text-[10px] uppercase tracking-wider flex items-center justify-center gap-1.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 transition shadow active:scale-95 cursor-pointer font-bold"
+                title="Immediately assign nearest available driver with 70% bounty"
+              >
+                <CheckCircle2 size={12} />
+                <span>⚡ Auto-Assign 70/30</span>
+              </button>
+            </div>
           </div>
 
           {/* Bottom Control Bar: Confirm Safe vs Protocol */}
@@ -586,13 +593,7 @@ function AppContent() {
         </div>
       )}
 
-      {liveSelectedProtocolDriver && (
-        <DriverDetailModal
-          driver={liveSelectedProtocolDriver}
-          initialTab="crisis"
-          onClose={() => setSelectedProtocolDriver(null)}
-        />
-      )}
+
 
       <div>
         {/* Real-time Notifications: Driver Safe / Dead Zone Sync / Cross-Delivery / Driver Online / Job Response / New Onboarding Requests / Candidate Decision */}
@@ -647,12 +648,23 @@ function AppContent() {
 
                 <div className="flex items-center justify-between pt-1 text-[10px] text-cyan-300/80 font-mono">
                   <span>📡 Both mobile terminals notified & synced</span>
-                  <button
-                    onClick={dismissCrossDeliveryToast}
-                    className="px-3 py-1 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black uppercase text-[10px] tracking-wider transition cursor-pointer shadow-md"
-                  >
-                    Dismiss
-                  </button>
+                  <div className="flex items-center gap-2">
+                    {crossDeliveryToast.type === 'available' && (
+                      <button
+                        onClick={handleAutoAssignRelayPartner}
+                        className="px-3 py-1 rounded-lg bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-black uppercase text-[10px] tracking-wider transition cursor-pointer shadow-md flex items-center gap-1"
+                      >
+                        <CheckCircle2 size={11} />
+                        <span>Dispatch Relay (70% Bounty)</span>
+                      </button>
+                    )}
+                    <button
+                      onClick={dismissCrossDeliveryToast}
+                      className="px-3 py-1 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black uppercase text-[10px] tracking-wider transition cursor-pointer shadow-md"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
                 </div>
               </div>
             )}

@@ -38,8 +38,7 @@ class MediaService {
         selectedCamera,
         ResolutionPreset.low,
         enableAudio: false,
-        imageFormatGroup: ImageFormatGroup.jpeg,
-      );
+              );
 
       await _cameraController!.initialize();
       print("[MediaService] ✅ Camera initialized on ${selectedCamera.lensDirection}");
@@ -53,8 +52,7 @@ class MediaService {
             cameras.first,
             ResolutionPreset.low,
             enableAudio: false,
-            imageFormatGroup: ImageFormatGroup.jpeg,
-          );
+                      );
           await _cameraController!.initialize();
           print("[MediaService] ✅ Fallback camera initialized");
         }

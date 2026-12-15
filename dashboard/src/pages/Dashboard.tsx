@@ -40,6 +40,7 @@ export default function Dashboard() {
   const [eventList, setEventList] = useState<FleetEvent[]>([])
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false)
+  const [showTraffic, setShowTraffic] = useState(true)
   const [activeRegionName, setActiveRegionName] = useState(() => resolveActiveRegion().name)
 
   const loadData = () => {
@@ -82,14 +83,14 @@ export default function Dashboard() {
   // Isolate drivers to admin's active region, but ALWAYS include active live, deadzone, or emergency drivers
   const regionalDrivers = useMemo(() => {
     return liveDrivers.filter(d => {
-      if (!d || d.id === 'agent-x' || d.id === 'mobile-driver') return false;
-      if (d.status === 'emergency' || (d as any).isDeadZone === true || d.status !== 'offline') return true;
+      if (!d || d.id === 'agent-x') return false;
+      if (d.status === 'emergency' || (d as any).isDeadZone === true || d.status !== 'offline' || d.isOnline === true) return true;
       return isDriverInRegion(d, activeRegionObj.id);
     });
   }, [liveDrivers, activeRegionObj.id])
 
   const onlineDrivers = useMemo(() => {
-    const active = regionalDrivers.filter(d => d.status !== 'offline' && d.id !== 'agent-x' && d.id !== 'mobile-driver');
+    const active = regionalDrivers.filter(d => (d.isOnline === true || (d.status && d.status !== 'offline')) && d.status !== 'offline' && d.id !== 'agent-x');
     const seen = new Set<string>();
     return active.filter(d => {
       const key = (d.name || d.id || '').toLowerCase().trim();
@@ -286,6 +287,19 @@ export default function Dashboard() {
               )} />
               <span>{isConnected ? 'STREAM SYNCHRONIZED (20Hz)' : 'LINK OFFLINE'}</span>
             </div>
+            <button
+              onClick={() => setShowTraffic(!showTraffic)}
+              className={cn(
+                "px-2.5 py-1 rounded-lg text-[9px] font-bold uppercase transition flex items-center gap-1 cursor-pointer border",
+                showTraffic
+                  ? "bg-amber-500/20 text-amber-300 border-amber-500/40 hover:bg-amber-500/30"
+                  : "bg-slate-800/80 text-slate-400 border-slate-700 hover:text-white"
+              )}
+              title="Toggle Live Real-Time Google Traffic Congestion Overlay"
+            >
+              <span>🚦</span>
+              <span>{showTraffic ? 'Traffic: ON' : 'Traffic: OFF'}</span>
+            </button>
           </div>
 
           <div className="flex-1 min-h-[480px] rounded-2xl overflow-hidden border-[1.5px] border-[var(--border-main)] bg-[var(--card-bg)] shadow-md relative group">
@@ -296,6 +310,7 @@ export default function Dashboard() {
               showHeat={false}
               mapMode="openstreetmap"
               activeRegion={activeRegionObj}
+              showTraffic={showTraffic}
             />
           </div>
         </div>

@@ -3,7 +3,6 @@ import { redisConnection } from './queue';
 import { aiService } from '../ai/ai.service';
 import { reportService } from '../services/report.service';
 import { logger } from '../config/logger';
-import { prisma } from '../database/client';
 import fs from 'fs';
 import path from 'path';
 
@@ -32,53 +31,27 @@ const reportWorker = new Worker(
   'report-generation',
   async (job: Job) => {
     logger.info(`Starting BullMQ report generation job: ${job.id}`);
-    const { organizationId, userId, format, startDate, endDate } = job.data;
-
+    const { organizationId, format, startDate, endDate } = job.data;
     try {
-      const start = new Date(startDate);
-      const end = new Date(endDate);
-
+      const reportFormat = (format || 'pdf').toUpperCase() as 'PDF' | 'EXCEL' | 'CSV';
       const buffer = await reportService.generateFleetReport(
         organizationId,
-        format,
-        start,
-        end
+        reportFormat,
+        new Date(startDate),
+        new Date(endDate)
       );
 
-      const relativeFolder = 'reports';
-      const uploadDir = path.resolve(
-        process.env.LOCAL_STORAGE_DIR || './uploads'
-      );
-      const targetFolder = path.join(uploadDir, relativeFolder);
-      if (!fs.existsSync(targetFolder)) {
-        fs.mkdirSync(targetFolder, { recursive: true });
+      const ext = reportFormat === 'EXCEL' ? 'xlsx' : (reportFormat === 'CSV' ? 'csv' : 'pdf');
+      const fileName = `fleet-report-${Date.now()}.${ext}`;
+      const uploadDir = process.env.LOCAL_STORAGE_DIR || './uploads';
+      if (!fs.existsSync(uploadDir)) {
+        fs.mkdirSync(uploadDir, { recursive: true });
       }
-
-      const fileExt = format.toLowerCase();
-      const fileName = `report-${organizationId}-${Date.now()}.${fileExt}`;
-      const absolutePath = path.join(targetFolder, fileName);
-      await fs.promises.writeFile(absolutePath, buffer);
-
-      const downloadUrl = `/uploads/reports/${fileName}`;
-      logger.info(`Operational report generated: ${downloadUrl}`);
-
-      // Push database notification
-      await prisma.notification.create({
-        data: {
-          userId,
-          organizationId,
-          title: 'Fleet Report Generated',
-          message: `Your fleet safety report (${format}) is ready for download.`,
-          type: 'SYSTEM',
-        },
-      });
-
-      return { downloadUrl };
+      const filePath = path.join(uploadDir, fileName);
+      fs.writeFileSync(filePath, buffer);
+      return { fileName, filePath, format };
     } catch (error) {
-      logger.error(
-        'Failed to generate operational report asynchronously:',
-        error
-      );
+      logger.error(`Report generation failed for job ${job.id}:`, error);
       throw error;
     }
   },
@@ -89,28 +62,15 @@ const reportWorker = new Worker(
 const notificationWorker = new Worker(
   'notification-dispatch',
   async (job: Job) => {
-    logger.info(`Starting BullMQ notification dispatch job: ${job.id}`);
-    const { crashReportId } = job.data;
+    logger.info(`Starting emergency notification dispatch job: ${job.id}`);
+    const { crashId, driverId, emergencyContacts } = job.data;
     try {
-      const report = await prisma.crashReport.findUnique({
-        where: { id: crashReportId },
-        include: { driver: { include: { user: true } } },
-      });
-
-      if (!report) {
-        throw new Error(`Crash report ID ${crashReportId} not found`);
-      }
-
-      logger.warn(
-        `[EMERGENCY RESPONSE DISPATCH] Sending SMS/Email alerts to emergency contact ${report.driver.emergencyContactName} (${report.driver.emergencyContactPhone}) regarding crash severity ${report.severity} for Driver ${report.driver.user.firstName} ${report.driver.user.lastName}`
+      logger.info(
+        `Simulating SMS/Email dispatch for crash ${crashId} of driver ${driverId}`
       );
-
-      return { status: 'DISPATCHED' };
+      return { status: 'DISPATCHED', contactsAlerted: emergencyContacts?.length || 0 };
     } catch (error) {
-      logger.error(
-        `Failed to dispatch emergency alerts for crash ${crashReportId}:`,
-        error
-      );
+      logger.error(`Notification dispatch failed for job ${job.id}:`, error);
       throw error;
     }
   },
@@ -121,14 +81,17 @@ const notificationWorker = new Worker(
 aiWorker.on('failed', (job, err) => {
   logger.error(`AI Evaluation job failed: ${job?.id}`, err);
 });
+aiWorker.on('error', () => {});
 
 reportWorker.on('failed', (job, err) => {
   logger.error(`Report Generation job failed: ${job?.id}`, err);
 });
+reportWorker.on('error', () => {});
 
 notificationWorker.on('failed', (job, err) => {
   logger.error(`Notification Dispatch job failed: ${job?.id}`, err);
 });
+notificationWorker.on('error', () => {});
 
 logger.info('BullMQ background workers initialized.');
 

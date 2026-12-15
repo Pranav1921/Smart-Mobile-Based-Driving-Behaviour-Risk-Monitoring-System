@@ -40,7 +40,7 @@ class SensorService {
 
   static Stream<AccelerometerEvent> getRawAccelerometerStream() {
     try {
-      return accelerometerEventStream(samplingPeriod: SensorInterval.uiInterval);
+      return accelerometerEventStream(samplingPeriod: SensorInterval.gameInterval);
     } catch (_) {
       return accelerometerEvents;
     }
@@ -56,7 +56,7 @@ class SensorService {
     double gravX = 0.0;
     double gravY = 0.0;
     double gravZ = 9.80665;
-    const double alpha = 0.82;
+    const double alpha = 0.40; // Responsive high-speed gravity tracking
 
     void startRawFallback() {
       if (rawAccelSub != null || controller.isClosed) return;
@@ -88,7 +88,7 @@ class SensorService {
     controller = StreamController<UserAccelerometerEvent>.broadcast(
       onListen: () {
         try {
-          userAccelSub = userAccelerometerEventStream(samplingPeriod: SensorInterval.uiInterval).listen(
+          userAccelSub = userAccelerometerEventStream(samplingPeriod: SensorInterval.gameInterval).listen(
             (event) {
               hasReceivedUserAccel = true;
               fallbackTimer?.cancel();
@@ -107,9 +107,9 @@ class SensorService {
           startRawFallback();
         }
 
-        fallbackTimer = Timer(const Duration(milliseconds: 1200), () {
+        fallbackTimer = Timer(const Duration(milliseconds: 300), () {
           if (!hasReceivedUserAccel) {
-            print("[SensorService] No linear accel events received within 1.2s. Activating raw accelerometer fallback...");
+            print("[SensorService] No linear accel events received within 300ms. Activating raw accelerometer fallback...");
             startRawFallback();
           }
         });
@@ -126,7 +126,7 @@ class SensorService {
 
   static Stream<GyroscopeEvent> getGyroscopeStream() {
     try {
-      return gyroscopeEventStream(samplingPeriod: SensorInterval.uiInterval);
+      return gyroscopeEventStream(samplingPeriod: SensorInterval.gameInterval);
     } catch (_) {
       return gyroscopeEvents;
     }
@@ -134,7 +134,7 @@ class SensorService {
 
   static Stream<MagnetometerEvent> getMagnetometerStream() {
     try {
-      return magnetometerEventStream(samplingPeriod: SensorInterval.uiInterval);
+      return magnetometerEventStream(samplingPeriod: SensorInterval.gameInterval);
     } catch (_) {
       return magnetometerEvents;
     }

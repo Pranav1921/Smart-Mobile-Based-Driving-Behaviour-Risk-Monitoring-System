@@ -12,6 +12,7 @@ import 'package:mobile_app/screens/rules_rewards_screen.dart';
 import 'package:mobile_app/routes/app_routes.dart';
 import 'package:mobile_app/providers/auth_provider.dart';
 import 'package:mobile_app/widgets/realistic_vehicle_map_marker.dart';
+import 'package:mobile_app/widgets/roadside_breakdown_modal.dart';
 import 'package:url_launcher/url_launcher.dart' as url_launcher;
 
 class MapScreen extends StatefulWidget {
@@ -25,6 +26,71 @@ class _MapScreenState extends State<MapScreen> {
   final MapController _mapController = MapController();
   LatLng? _myExactLocation;
   bool _isLocating = false;
+  bool _showTraffic = true;
+  bool _isMissionCardExpanded = false;
+  List<LatLng> _osrmRoutePoints = [];
+  String? _lastRouteKey;
+
+  void _loadRoadRouteIfNeeded(LatLng start, LatLng end) {
+    final key = '${start.latitude.toStringAsFixed(3)},${start.longitude.toStringAsFixed(3)}->${end.latitude.toStringAsFixed(3)},${end.longitude.toStringAsFixed(3)}';
+    if (_lastRouteKey == key) return;
+    _lastRouteKey = key;
+    MapNavigationService.fetchRoadRoute(start.latitude, start.longitude, end.latitude, end.longitude).then((pts) {
+      if (mounted && pts.isNotEmpty) {
+        setState(() {
+          _osrmRoutePoints = pts;
+        });
+      }
+    });
+  }
+
+  void _confirmCancelMissionMap(BuildContext context, TripProvider trip, DeliveryOrder order) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF1E293B),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: Color(0xFFDC2626), size: 24),
+            SizedBox(width: 8),
+            Text("Cancel Active Mission?", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white)),
+          ],
+        ),
+        content: Text(
+          "Are you sure you want to cancel Mission #${order.id}?\n\nThis will terminate navigation, cancel tow/relay requests, and return vehicle status to standby.",
+          style: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text("KEEP MISSION", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white70)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFDC2626),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            onPressed: () {
+              Navigator.pop(ctx);
+              trip.cancelActiveOrder(reason: "Cancelled by driver via Map HUD");
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text("Mission cancelled. Vehicle returned to standby."),
+                  backgroundColor: Color(0xFFDC2626),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            },
+            child: const Text("CANCEL MISSION", style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+
 
   @override
   void initState() {
@@ -88,7 +154,7 @@ class _MapScreenState extends State<MapScreen> {
   @override
   Widget build(BuildContext context) {
     final trip = Provider.of<TripProvider>(context);
-    final auth = Provider.of<AuthProvider>(context, listen: false);
+    final auth = Provider.of<AuthProvider>(context);
     final activeOrder = trip.activeOrder;
 
     final LatLng activePos = _myExactLocation ??
@@ -104,20 +170,12 @@ class _MapScreenState extends State<MapScreen> {
         ? LatLng(activeOrder.pickupLat, activeOrder.pickupLng)
         : null;
 
-    final List<LatLng> navRoute = dropPos != null
-        ? [
-            activePos,
-            LatLng(
-              activePos.latitude + (dropPos.latitude - activePos.latitude) * 0.35 + 0.0008,
-              activePos.longitude + (dropPos.longitude - activePos.longitude) * 0.3 - 0.0008,
-            ),
-            LatLng(
-              activePos.latitude + (dropPos.latitude - activePos.latitude) * 0.7 - 0.0004,
-              activePos.longitude + (dropPos.longitude - activePos.longitude) * 0.75 + 0.0006,
-            ),
-            dropPos,
-          ]
-        : [];
+    if (dropPos != null) {
+      _loadRoadRouteIfNeeded(activePos, dropPos);
+    }
+    final List<LatLng> navRoute = _osrmRoutePoints.isNotEmpty
+        ? _osrmRoutePoints
+        : (dropPos != null ? [activePos, dropPos] : []);
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -132,9 +190,11 @@ class _MapScreenState extends State<MapScreen> {
             ),
             children: [
               TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                urlTemplate: _showTraffic
+                    ? 'https://mt1.google.com/vt/lyrs=m,traffic&x={x}&y={y}&z={z}'
+                    : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                 userAgentPackageName: 'com.example.smartdrive',
-                maxZoom: 19,
+                maxZoom: 20,
               ),
 
               // Active Delivery Mission Route Polyline
@@ -207,15 +267,38 @@ class _MapScreenState extends State<MapScreen> {
                     width: 80,
                     height: 90,
                     child: RealisticVehicleMapMarker(
-                      vehicleType: auth.profile.vehicleType,
+                      vehicleType: auth.profile.vehicleType.isNotEmpty ? auth.profile.vehicleType : 'Scooter',
                       vehicleName: auth.profile.vehicleName,
                       heading: trip.currentHeading,
-                      driverName: auth.profile.name.isNotEmpty ? auth.profile.name : activeOrder?.driverName,
+                      driverName: auth.profile.name.isNotEmpty ? auth.profile.name : (activeOrder?.driverName ?? 'Driver'),
                       isDeadZone: trip.isDeadZoneActive,
                       isEmergency: trip.showSOSConfirmation,
                       size: 58,
                     ),
                   ),
+
+                  // Peer Fleet Drivers Markers
+                  ...trip.sameDirectionDrivers.map((peer) {
+                    final pLat = (peer['latitude'] as num?)?.toDouble();
+                    final pLng = (peer['longitude'] as num?)?.toDouble();
+                    if (pLat == null || pLng == null) return null;
+                    final pName = peer['driverName'] ?? peer['name'] ?? 'Fleet Peer';
+                    final pVehicleType = peer['vehicleType'] ?? peer['appliedVehicle'] ?? 'Scooter';
+                    final pVehicleName = peer['vehicleModel'] ?? peer['vehicleName'] ?? '';
+                    final pHeading = (peer['heading'] as num?)?.toDouble() ?? 0.0;
+                    return Marker(
+                      point: LatLng(pLat, pLng),
+                      width: 75,
+                      height: 85,
+                      child: RealisticVehicleMapMarker(
+                        vehicleType: pVehicleType.toString(),
+                        vehicleName: pVehicleName.toString(),
+                        heading: pHeading,
+                        driverName: pName.toString(),
+                        size: 48,
+                      ),
+                    );
+                  }).whereType<Marker>(),
 
                   // Destination Flag Marker (Tapping opens Google Maps navigation)
                   if (dropPos != null)
@@ -368,17 +451,32 @@ class _MapScreenState extends State<MapScreen> {
                       ),
                     ),
                   )),
-                  // Dynamic Pothole & Bad Road Hazard Markers (Z-Axis Detection)
+                  // Dynamic Pothole & Road Hazard Markers (Adaptive Multi-hit: Pothole, Speed Hump, Road Destruction)
                   ...trip.potholes.map((pot) {
-                    final bool isSeverePothole = pot.vibrationRate >= 2.8 || pot.intensity >= 0.8;
-                    final Color hazardColor = isSeverePothole ? const Color(0xFFEF4444) : const Color(0xFFF59E0B);
-                    final IconData hazardIcon = isSeverePothole ? Icons.warning_rounded : Icons.texture_rounded;
-                    final String hazardLabel = isSeverePothole ? "POTHOLE" : "BAD ROAD";
-
+                    final bool isConfirmed = pot.detectionCount >= 3 || pot.status == 'CONFIRMED' || pot.confirmedByDriver;
+                    final bool isVerified = pot.detectionCount == 2 || pot.status == 'VERIFIED';
+                    final bool isHump = pot.hazardType == 'SPEED_HUMP';
+                    final bool isDamage = pot.hazardType == 'ROAD_DAMAGE' || pot.hazardType == 'ROAD_DESTRUCTION';
+                    final Color hazardColor = isHump
+                        ? const Color(0xFFF59E0B)
+                        : isDamage
+                            ? const Color(0xFF8B5CF6)
+                            : (isConfirmed ? const Color(0xFFDC2626) : (isVerified ? const Color(0xFFF97316) : const Color(0xFFFB923C)));
+                    final IconData hazardIcon = isHump
+                        ? Icons.linear_scale_rounded
+                        : isDamage
+                            ? Icons.construction_rounded
+                            : (isConfirmed ? Icons.report_problem_rounded : Icons.sensors_rounded);
+                    final String typeName = isHump ? "SPEED HUMP" : (isDamage ? "ROAD DAMAGE" : "POTHOLE");
+                    final String hazardLabel = isConfirmed
+                        ? "CONFIRMED " + typeName + " (" + pot.detectionCount.toString() + " Hits)"
+                        : isVerified
+                            ? "VERIFIED " + typeName + " (" + pot.detectionCount.toString() + " Hits)"
+                            : typeName + " (1 Hit)";
                     return Marker(
                       point: LatLng(pot.lat, pot.lng),
-                      width: 50,
-                      height: 50,
+                      width: 56,
+                      height: 56,
                       child: Tooltip(
                         message: "$hazardLabel: ${pot.roadName} (${pot.vibrationRate.toStringAsFixed(1)}G)",
                         child: Stack(
@@ -492,6 +590,128 @@ class _MapScreenState extends State<MapScreen> {
                 ],
               ),
             ],
+          ),
+
+          // Live Real-Time Traffic Indicator Pill
+          if (_showTraffic)
+            Positioned(
+              top: 104,
+              left: 16,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0F172A).withValues(alpha: 0.92),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.4), width: 1.2),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.2),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.traffic_rounded, color: Color(0xFF10B981), size: 14),
+                    const SizedBox(width: 5),
+                    Text(
+                      trip.trafficLevel == 'CLEAR'
+                          ? "LIVE TRAFFIC (MAX ${trip.dynamicSpeedLimit?.toInt() ?? 50} KM/H)"
+                          : "${trip.trafficLevel} CONGESTION (${trip.dynamicSpeedLimit?.toInt() ?? 35} KM/H)",
+                      style: TextStyle(
+                        color: trip.trafficLevel == 'HEAVY'
+                            ? const Color(0xFFF87171)
+                            : (trip.trafficLevel == 'MODERATE' ? const Color(0xFFFBBF24) : Colors.white),
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      width: 5,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: trip.trafficLevel == 'HEAVY'
+                            ? const Color(0xFFEF4444)
+                            : (trip.trafficLevel == 'MODERATE' ? const Color(0xFFF59E0B) : const Color(0xFF10B981)),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Row(
+                      children: [
+                        Text(
+                          "🟢 >50",
+                          style: TextStyle(
+                            color: trip.trafficLevel == 'CLEAR' ? const Color(0xFF34D399) : Colors.white38,
+                            fontSize: 8.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          "🟡 25-40",
+                          style: TextStyle(
+                            color: trip.trafficLevel == 'MODERATE' ? const Color(0xFFFBBF24) : Colors.white38,
+                            fontSize: 8.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          "🔴 <20",
+                          style: TextStyle(
+                            color: trip.trafficLevel == 'HEAVY' ? const Color(0xFFF87171) : Colors.white38,
+                            fontSize: 8.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+          // Back Navigation Button
+          Positioned(
+            top: 52,
+            left: 16,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () {
+                  if (Navigator.canPop(context)) {
+                    Navigator.pop(context);
+                  } else {
+                    Navigator.pushReplacementNamed(context, AppRoutes.home);
+                  }
+                },
+                child: Container(
+                  height: 44,
+                  width: 44,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0F172A).withOpacity(0.92),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Colors.white24, width: 1.2),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.25),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: const Center(
+                    child: Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: Colors.white),
+                  ),
+                ),
+              ),
+            ),
           ),
 
           // Top Header Overlay with Status & In-App Navigation HUD
@@ -745,6 +965,62 @@ class _MapScreenState extends State<MapScreen> {
                   ),
           ),
 
+          // Floating Live Real-Time Traffic Toggle FAB
+          Positioned(
+            bottom: activeOrder != null ? 505 : 370,
+            right: 24,
+            child: Tooltip(
+              message: _showTraffic ? "Traffic Flow ON (Tap for OSM)" : "Turn Traffic Flow ON",
+              child: Material(
+                color: Colors.transparent,
+                shape: const CircleBorder(),
+                elevation: 6,
+                shadowColor: const Color(0xFFD97706).withValues(alpha: 0.4),
+                child: InkWell(
+                  onTap: () {
+                    setState(() {
+                      _showTraffic = !_showTraffic;
+                    });
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Row(
+                          children: [
+                            Icon(Icons.traffic_rounded, color: _showTraffic ? const Color(0xFFF59E0B) : Colors.white, size: 20),
+                            const SizedBox(width: 8),
+                            Text(_showTraffic ? "🚦 Live Real-Time Traffic Layer Activated" : "🗺️ Standard Map Activated"),
+                          ],
+                        ),
+                        duration: const Duration(seconds: 2),
+                        behavior: SnackBarBehavior.floating,
+                        backgroundColor: _showTraffic ? const Color(0xFF1E293B) : const Color(0xFF0F172A),
+                      ),
+                    );
+                  },
+                  customBorder: const CircleBorder(),
+                  child: Container(
+                    height: 48,
+                    width: 48,
+                    decoration: BoxDecoration(
+                      color: _showTraffic ? const Color(0xFFD97706) : Colors.white,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: _showTraffic ? const Color(0xFFF59E0B) : const Color(0xFFD97706),
+                        width: 2,
+                      ),
+                    ),
+                    child: Center(
+                      child: Icon(
+                        Icons.traffic_rounded,
+                        color: _showTraffic ? Colors.white : const Color(0xFFD97706),
+                        size: 24,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+
           // Floating Google Maps Quick Navigation FAB
           Positioned(
             bottom: activeOrder != null ? 445 : 305,
@@ -876,19 +1152,6 @@ class _MapScreenState extends State<MapScreen> {
                   ),
                 ),
               ),
-            ),
-          ),
-
-          // Dash Overlays (Speedometer & G-Force Meter)
-          Positioned(
-            bottom: activeOrder != null ? 315 : 160,
-            left: 24,
-            child: Row(
-              children: [
-                _buildSpeedometer(trip.currentSpeed),
-                const SizedBox(width: 12),
-                _buildGForceMeter(trip.gForce, trip.maxGForce),
-              ],
             ),
           ),
 
@@ -1069,6 +1332,61 @@ class _MapScreenState extends State<MapScreen> {
                     ),
                     const SizedBox(height: 10),
 
+                    // Tow SOS & 30/70 Relay Dual Bar
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SizedBox(
+                            height: 38,
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFFEF4444),
+                                side: const BorderSide(color: Color(0xFFDC2626), width: 1.5),
+                                backgroundColor: const Color(0xFFDC2626).withOpacity(0.12),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
+                              onPressed: () => RoadsideBreakdownModal.show(context),
+                              icon: const Icon(Icons.build_circle_rounded, size: 15, color: Color(0xFFEF4444)),
+                              label: Text(
+                                trip.isRoadsideBreakdownDispatched ? "TOW SENT" : "TOW SOS",
+                                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 10.5, letterSpacing: 0.5),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: SizedBox(
+                            height: 38,
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFFF59E0B),
+                                side: const BorderSide(color: Color(0xFFD97706), width: 1.5),
+                                backgroundColor: const Color(0xFFF59E0B).withOpacity(0.12),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
+                              onPressed: () {
+                                trip.requestCrossDeliveryHandover();
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text("🤝 Cross-Delivery Handover broadcasted! 30% payout reserved for you."),
+                                    backgroundColor: Color(0xFFD97706),
+                                    behavior: SnackBarBehavior.floating,
+                                  ),
+                                );
+                              },
+                              icon: const Icon(Icons.swap_horiz_rounded, size: 15, color: Color(0xFFF59E0B)),
+                              label: Text(
+                                trip.isHandoverRequested ? "30% RESERVED" : "30/70 RELAY",
+                                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 10.5, letterSpacing: 0.5),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+
                     // Navigation and Complete Action Buttons
                     Row(
                       children: [
@@ -1098,6 +1416,8 @@ class _MapScreenState extends State<MapScreen> {
                             ),
                           ),
                         ),
+
+
                         const SizedBox(width: 8),
                         Expanded(
                           child: SizedBox(
@@ -1139,6 +1459,26 @@ class _MapScreenState extends State<MapScreen> {
                                 "DELIVERED",
                                 style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: 0.5),
                               ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          height: 42,
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFFFEF2F2),
+                              foregroundColor: const Color(0xFFDC2626),
+                              elevation: 0,
+                              side: const BorderSide(color: Color(0xFFEF4444)),
+                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            onPressed: () => _confirmCancelMissionMap(context, trip, activeOrder),
+                            icon: const Icon(Icons.cancel_outlined, size: 16, color: Color(0xFFDC2626)),
+                            label: const Text(
+                              "CANCEL",
+                              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: 0.5),
                             ),
                           ),
                         ),
@@ -1277,58 +1617,4 @@ class _MapScreenState extends State<MapScreen> {
       ),
     );
   }
-
-  Widget _buildGForceMeter(double current, double maxG) {
-    return Container(
-      height: 74,
-      width: 74,
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.92),
-        shape: BoxShape.circle,
-        border: Border.all(color: Colors.black12, width: 1.5),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)],
-      ),
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(current.toStringAsFixed(1), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.black87)),
-            Text("MAX ${maxG.toStringAsFixed(1)}G", style: const TextStyle(fontSize: 7, fontWeight: FontWeight.w900, color: Colors.grey)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSpeedometer(double speed) {
-    return Container(
-      height: 74,
-      width: 74,
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.92),
-        shape: BoxShape.circle,
-        border: Border.all(color: Colors.black12, width: 1.5),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)],
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          CircularProgressIndicator(
-            value: (speed / 120).clamp(0.0, 1.0),
-            color: NeonColors.primaryGreen,
-            backgroundColor: Colors.black.withOpacity(0.05),
-            strokeWidth: 5,
-          ),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(speed.toInt().toString(), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.black87)),
-              const Text("KM/H", style: TextStyle(fontSize: 7, fontWeight: FontWeight.w900, color: Colors.grey, letterSpacing: 0.5)),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
 }
-

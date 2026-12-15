@@ -57,7 +57,7 @@ class _TripScreenState extends State<TripScreen> {
   @override
   Widget build(BuildContext context) {
     final trip = Provider.of<TripProvider>(context);
-    final auth = Provider.of<AuthProvider>(context, listen: false);
+    final auth = Provider.of<AuthProvider>(context);
     final themeProvider = Provider.of<ThemeProvider>(context);
     final isDark = themeProvider.isDarkMode;
 
@@ -80,12 +80,11 @@ class _TripScreenState extends State<TripScreen> {
             ),
             children: [
               TileLayer(
-                urlTemplate: isDark
-                    ? 'https://cartodb-basemaps-a.global.ssl.fastly.net/dark_all/{z}/{x}/{y}.png'
-                    : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                urlTemplate: 'https://mt1.google.com/vt/lyrs=m,traffic&x={x}&y={y}&z={z}',
                 userAgentPackageName: 'com.example.driving_monitor',
-                maxZoom: 19,
+                maxZoom: 20,
               ),
+
               CircleLayer(
                 circles: [
                   CircleMarker(
@@ -155,7 +154,7 @@ class _TripScreenState extends State<TripScreen> {
                     width: 80,
                     height: 90,
                     child: RealisticVehicleMapMarker(
-                      vehicleType: auth.profile.vehicleType,
+                      vehicleType: auth.profile.vehicleType.isNotEmpty ? auth.profile.vehicleType : 'Scooter',
                       vehicleName: auth.profile.vehicleName,
                       heading: trip.currentHeading,
                       driverName: auth.profile.name.isNotEmpty ? auth.profile.name : 'Driver',
@@ -164,6 +163,28 @@ class _TripScreenState extends State<TripScreen> {
                       size: 58,
                     ),
                   ),
+                  // Peer Fleet Drivers Markers
+                  ...trip.sameDirectionDrivers.map((peer) {
+                    final pLat = (peer['latitude'] as num?)?.toDouble();
+                    final pLng = (peer['longitude'] as num?)?.toDouble();
+                    if (pLat == null || pLng == null) return null;
+                    final pName = peer['driverName'] ?? peer['name'] ?? 'Fleet Peer';
+                    final pVehicleType = peer['vehicleType'] ?? peer['appliedVehicle'] ?? 'Scooter';
+                    final pVehicleName = peer['vehicleModel'] ?? peer['vehicleName'] ?? '';
+                    final pHeading = (peer['heading'] as num?)?.toDouble() ?? 0.0;
+                    return Marker(
+                      point: LatLng(pLat, pLng),
+                      width: 75,
+                      height: 85,
+                      child: RealisticVehicleMapMarker(
+                        vehicleType: pVehicleType.toString(),
+                        vehicleName: pVehicleName.toString(),
+                        heading: pHeading,
+                        driverName: pName.toString(),
+                        size: 48,
+                      ),
+                    );
+                  }).whereType<Marker>(),
                   ...trip.safetyZones.where((z) => z.type == 'school').map((z) => Marker(
                     point: LatLng(z.lat, z.lng),
                     width: 34,
@@ -476,7 +497,15 @@ class _TripScreenState extends State<TripScreen> {
               ),
             ),
 
-          // Admin Tactical Voice Broadcast Banner
+          // Road Anomaly Driver Confirmation Card (Pothole / Speed Hump / Road Damage)
+          if (trip.pendingHazardConfirmation != null)
+            Positioned(
+              top: 104,
+              left: 16,
+              right: 16,
+              child: _buildHazardConfirmationCard(context, trip),
+            )
+          else // Admin Tactical Voice Broadcast Banner
           if (trip.adminBroadcastBanner != null)
             Positioned(
               top: 104,
@@ -627,14 +656,75 @@ class _TripScreenState extends State<TripScreen> {
               ),
             ),
 
-          // Dash Overlays (Speedometer & G-Force Meter)
+          // Live Dynamic Traffic Alert Strip
+          if (trip.trafficLevel != 'CLEAR')
+            Positioned(
+              top: widget.isEmbedded ? 55 : 45,
+              left: 20,
+              right: 20,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  color: trip.trafficLevel == 'HEAVY'
+                      ? const Color(0xFF7F1D1D).withOpacity(0.92)
+                      : const Color(0xFF78350F).withOpacity(0.92),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: trip.trafficLevel == 'HEAVY' ? const Color(0xFFEF4444) : const Color(0xFFF59E0B),
+                    width: 1.5,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.4),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    Text(trip.trafficLevel == 'HEAVY' ? '🔴' : '🟡', style: const TextStyle(fontSize: 16)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            "${trip.trafficLevel} TRAFFIC CONGESTION",
+                            style: GoogleFonts.spaceGrotesk(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                          Text(
+                            "Dynamic limit: ${trip.dynamicSpeedLimit?.toInt() ?? 35} km/h • Delay: +${trip.trafficDelayMinutes} mins",
+                            style: GoogleFonts.jetBrainsMono(
+                              color: Colors.white70,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+          // Dash Overlays (Speedometer, Dynamic Speed Limit & G-Force Meter)
           Positioned(
             bottom: widget.isEmbedded ? 115 : 45,
             left: 20,
             child: Row(
               children: [
-                _buildSpeedometer(trip.currentSpeed),
-                const SizedBox(width: 10),
+                _buildSpeedometer(trip.currentSpeed, trip),
+                const SizedBox(width: 8),
+                _buildSpeedLimitSign(trip),
+                const SizedBox(width: 8),
                 _buildGForceMeter(trip.gForce, trip.maxGForce),
               ],
             ),
@@ -871,8 +961,135 @@ class _TripScreenState extends State<TripScreen> {
     );
   }
 
-  Widget _buildSpeedometer(double speed) {
-    final bool isOverspeed = speed > 60;
+  Widget _buildHazardConfirmationCard(BuildContext context, TripProvider trip) {
+    final pending = trip.pendingHazardConfirmation!;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0F172A),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFEF4444), width: 1.8),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFEF4444).withOpacity(0.35),
+            blurRadius: 16,
+            spreadRadius: 2,
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEF4444).withOpacity(0.2),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.warning_amber_rounded, color: Color(0xFFF59E0B), size: 20),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "ROAD ANOMALY (HIT #${pending.detectionCount})",
+                      style: const TextStyle(
+                        color: Color(0xFFF59E0B),
+                        fontWeight: FontWeight.w900,
+                        fontSize: 11,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                    Text(
+                      pending.roadName,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              GestureDetector(
+                onTap: () => trip.dismissPendingHazardConfirmation(),
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.close, color: Colors.white70, size: 16),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            "Confirm road feature to permanently mark on fleet map:",
+            style: TextStyle(color: Colors.white70, fontSize: 11),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              // Pothole button
+              Expanded(
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFDC2626),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () => trip.confirmRoadHazard('POTHOLE'),
+                  child: const Text("🕳️ Pothole", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
+                ),
+              ),
+              const SizedBox(width: 6),
+              // Speed Hump button
+              Expanded(
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFD97706),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () => trip.confirmRoadHazard('SPEED_HUMP'),
+                  child: const Text("🛑 Hump", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
+                ),
+              ),
+              const SizedBox(width: 6),
+              // Road Damage / Destruction button
+              Expanded(
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF7C3AED),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () => trip.confirmRoadHazard('ROAD_DAMAGE'),
+                  child: const Text("🚧 Damage", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSpeedometer(double speed, TripProvider trip) {
+    final double dynamicLimit = trip.dynamicSpeedLimit ?? (trip.activeGeofenceSpeedCeiling?.toDouble() ?? 50.0);
+    final bool isOverspeed = speed > dynamicLimit;
     return Container(
       height: 72,
       width: 72,
@@ -932,5 +1149,52 @@ class _TripScreenState extends State<TripScreen> {
       ),
     );
   }
-}
 
+  Widget _buildSpeedLimitSign(TripProvider trip) {
+    final double dynamicLimit = trip.dynamicSpeedLimit ?? (trip.activeGeofenceSpeedCeiling?.toDouble() ?? 50.0);
+    final String level = trip.trafficLevel;
+    final Color ringColor = level == 'HEAVY'
+        ? const Color(0xFFEF4444)
+        : (level == 'MODERATE' ? const Color(0xFFF59E0B) : const Color(0xFFDC2626));
+
+    return Container(
+      height: 72,
+      width: 72,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+        border: Border.all(color: ringColor, width: 4.0),
+        boxShadow: [
+          BoxShadow(
+            color: ringColor.withOpacity(0.3),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            dynamicLimit.toInt().toString(),
+            style: GoogleFonts.spaceGrotesk(
+              fontSize: 22,
+              fontWeight: FontWeight.w900,
+              color: Colors.black87,
+              height: 1.0,
+            ),
+          ),
+          Text(
+            level == 'CLEAR' ? "LIMIT" : level,
+            style: GoogleFonts.jetBrainsMono(
+              fontSize: 7.0,
+              fontWeight: FontWeight.w900,
+              color: ringColor,
+              letterSpacing: 0.5,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

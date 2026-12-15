@@ -28,7 +28,7 @@ class _RoadsideBreakdownSheet extends StatefulWidget {
 
 class _RoadsideBreakdownSheetState extends State<_RoadsideBreakdownSheet> {
   final TextEditingController _notesCtrl = TextEditingController();
-  String? _selectedIssue;
+  String? _selectedIssue = 'Mechanical Stall / Towing';
 
   final List<Map<String, dynamic>> _issueTypes = [
     {
@@ -217,6 +217,40 @@ class _RoadsideBreakdownSheetState extends State<_RoadsideBreakdownSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (trip.activeOrder != null) ...[
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF3C7),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFF59E0B), width: 1.5),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(Icons.swap_horiz_rounded, color: Color(0xFFD97706), size: 22),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  "ACTIVE MISSION IN PROGRESS (#${trip.activeOrder!.id})",
+                                  style: GoogleFonts.spaceGrotesk(fontSize: 11, fontWeight: FontWeight.w900, color: const Color(0xFFB45309)),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  "Transmitting Tow SOS will also auto-broadcast a 30/70 Relay Handover so a nearby driver completes the delivery. 30% base payment (₹${(trip.activeOrder!.payoutAmount * 0.3).round()}) is secured for you!",
+                                  style: GoogleFonts.spaceGrotesk(fontSize: 9.5, fontWeight: FontWeight.w600, color: const Color(0xFF92400E), height: 1.3),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   Text(
                     "1. SELECT BREAKDOWN NATURE",
                     style: GoogleFonts.jetBrainsMono(
@@ -516,39 +550,40 @@ class _RoadsideBreakdownSheetState extends State<_RoadsideBreakdownSheet> {
 
           // Central Fleet HQ Dispatch Action Button
           ElevatedButton(
-            onPressed: _selectedIssue == null
-                ? null
-                : () {
-                    HapticService.heavyImpact();
-                    final auth = Provider.of<AuthProvider>(context, listen: false);
-                    final plate = auth.profile.vehiclePlateNumber.isNotEmpty ? auth.profile.vehiclePlateNumber : null;
-                    trip.dispatchRoadsideBreakdown(
-                      issueType: _selectedIssue!,
-                      notes: _notesCtrl.text.trim().isNotEmpty ? _notesCtrl.text.trim() : null,
-                      vehiclePlate: plate,
-                    );
-                    Navigator.pop(context);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Row(
-                          children: [
-                            const Icon(Icons.car_crash_rounded, color: Colors.white, size: 20),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                "TOW SOS DISPATCHED TO FLEET & LOCAL RECOVERY\nAssistance alerted for $_selectedIssue",
-                                style: GoogleFonts.spaceGrotesk(fontWeight: FontWeight.w700, fontSize: 11),
-                              ),
-                            ),
-                          ],
+            onPressed: () {
+              HapticService.heavyImpact();
+              final issue = _selectedIssue ?? 'Mechanical Stall / Towing';
+              final auth = Provider.of<AuthProvider>(context, listen: false);
+              final plate = auth.profile.vehiclePlateNumber.isNotEmpty ? auth.profile.vehiclePlateNumber : null;
+              trip.dispatchRoadsideBreakdown(
+                issueType: issue,
+                notes: _notesCtrl.text.trim().isNotEmpty ? _notesCtrl.text.trim() : null,
+                vehiclePlate: plate,
+              );
+              Navigator.pop(context);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Row(
+                    children: [
+                      const Icon(Icons.car_crash_rounded, color: Colors.white, size: 20),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          trip.activeOrder != null
+                              ? "TOW SOS & 30/70 RELAY BROADCASTED TO HQ!\nRecovery alerted & 30% consignment split secured"
+                              : "TOW SOS DISPATCHED TO FLEET & LOCAL RECOVERY\nAssistance alerted for $issue",
+                          style: GoogleFonts.spaceGrotesk(fontWeight: FontWeight.w700, fontSize: 11),
                         ),
-                        backgroundColor: const Color(0xFFDC2626),
-                        duration: const Duration(seconds: 4),
-                        behavior: SnackBarBehavior.floating,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
-                    );
-                  },
+                    ],
+                  ),
+                  backgroundColor: const Color(0xFFDC2626),
+                  duration: const Duration(seconds: 4),
+                  behavior: SnackBarBehavior.floating,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              );
+            },
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFFDC2626),
               disabledBackgroundColor: HardwarePalette.silkscreenSubtle.withOpacity(0.3),

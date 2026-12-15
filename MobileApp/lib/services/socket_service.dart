@@ -5,12 +5,73 @@ import 'voice_service.dart';
 import 'sensor_service.dart';
 import 'notification_service.dart';
 import 'discovery_service.dart';
+import 'haptic_service.dart';
 import '../core/constants/app_urls.dart';
 
 class SocketService {
   static IO.Socket? _socket;
   static Function(String message)? onDriverAlertCallback;
   static Function(String message)? onDriverCheckPingCallback;
+  
+  static String? currentDriverId;
+  static String? currentDriverName;
+
+  static void setCurrentDriver({String? id, String? name}) {
+    if (id != null && id.trim().isNotEmpty) currentDriverId = id.trim();
+    if (name != null && name.trim().isNotEmpty) currentDriverName = name.replaceAll(RegExp(r'\s+applicant$', caseSensitive: false), '').trim();
+    print('[SocketService] 👤 Current driver identity locked: ID=$currentDriverId, Name=$currentDriverName');
+  }
+
+  static bool isForCurrentDriver(dynamic data) {
+    if (data == null) return true;
+    if (data is! Map) return true;
+
+    // If driver identity is not yet established, allow event through so nothing is blocked
+    if ((currentDriverId == null || currentDriverId!.isEmpty) &&
+        (currentDriverName == null || currentDriverName!.isEmpty)) {
+      return true;
+    }
+
+    final targetId = (data['driverId'] ?? data['targetDriverId'] ?? data['userId'])?.toString().trim().toLowerCase();
+    final targetName = (data['driverName'] ?? data['targetDriverName'] ?? data['name'])?.toString().trim().toLowerCase();
+    final myId = (currentDriverId ?? '').trim().toLowerCase();
+    final myName = (currentDriverName ?? '').trim().toLowerCase();
+
+    // 1. If broadcast is for everyone / unassigned, it is for this driver
+    if (targetId == null || targetId.isEmpty || targetId == 'all' || targetId == 'all_clients' || targetId == 'mobile-driver') {
+      if (targetName == null || targetName.isEmpty || targetName == 'all') {
+        return true;
+      }
+    }
+
+    // 2. Direct match with my ID
+    if (myId.isNotEmpty && targetId != null && targetId.isNotEmpty) {
+      if (myId == targetId || myId.contains(targetId) || targetId.contains(myId)) {
+        return true;
+      }
+    }
+
+    // 3. Direct match with my Name
+    if (myName.isNotEmpty && targetName != null && targetName.isNotEmpty) {
+      if (myName == targetName || myName.contains(targetName) || targetName.contains(myName)) {
+        return true;
+      }
+    }
+
+    // 4. Specifically check if targeted at a DIFFERENT known fleet colleague
+    final knownColleagues = ['ananya', 'rafiq', 'suresh', 'karthik', 'ganesh', 'rajesh', 'anita', 'vikram', 'priya'];
+    for (final colleague in knownColleagues) {
+      if (!myName.contains(colleague)) {
+        if ((targetName != null && targetName.contains(colleague)) || (targetId != null && targetId.contains(colleague))) {
+          // Explicitly targeted at another colleague — do not vibrate or interrupt this driver
+          return false;
+        }
+      }
+    }
+
+    // Allow actual app events, road hazards, and sensor alerts to interrupt as built
+    return true;
+  }
   
   static String? _connectedHost;
   static String connectionStatus = "Disconnected";
@@ -28,6 +89,10 @@ class SocketService {
   static Function(Map<String, dynamic> data)? onPartnershipRelayInitiatedCallback;
 
   static Function(bool isDeadZone)? onDeadZoneStatusChangedCallback;
+  static Function(Map<String, dynamic> data)? onDriverAccountTerminatedCallback;
+  static Function(Map<String, dynamic> data)? onRuleViolationCallback;
+  static Function(Map<String, dynamic> data)? onTrafficUpdateCallback;
+  static Function(List<dynamic> data)? onTrafficSnapshotCallback;
   static Map<String, dynamic>? _lastPendingGpsUpdate;
   static Map<String, dynamic>? _lastShiftStatusPayload;
   static final List<Map<String, dynamic>> _offlineBuffer = [];
@@ -138,14 +203,13 @@ class SocketService {
       print('[SocketService] ✅ LINK ESTABLISHED at $host (Socket ID: ${socket.id})');
 
       // Re-emit shift status immediately upon connection if active
-      if (_lastShiftStatusPayload != null) {
+      if (_lastShiftStatusPayload != null && _lastShiftStatusPayload!['status'] != 'offline') {
         _socket?.emit('shift_status', _lastShiftStatusPayload);
         print('[SocketService] 🚀 Emitted pending shift status: ${_lastShiftStatusPayload!['status']}');
-      }
-
-      if (_lastPendingGpsUpdate != null) {
-        _socket?.emit('gps_update', _lastPendingGpsUpdate);
-        print('[SocketService] 🚀 Initial telemetry transmitted.');
+        if (_lastPendingGpsUpdate != null) {
+          _socket?.emit('gps_update', _lastPendingGpsUpdate);
+          print('[SocketService] 🚀 Initial telemetry transmitted.');
+        }
       }
 
       // Burst-sync pending SOS panic alerts queued during Ghat / Dead Zone mode
@@ -237,20 +301,24 @@ class SocketService {
 
   static void _attachListeners(IO.Socket socket) {
     socket.on('admin_crash_check', (data) {
-      onDriverCheckPingCallback?.call(data['message'] ?? 'Confirm Safety');
+      if (!isForCurrentDriver(data)) return;
+      onDriverCheckPingCallback?.call(data is Map ? (data['message'] ?? 'Confirm Safety') : 'Confirm Safety');
     });
 
     socket.on('driver_check_ping', (data) {
-      onDriverCheckPingCallback?.call(data['message'] ?? 'Admin safety check: Are you safe?');
+      if (!isForCurrentDriver(data)) return;
+      onDriverCheckPingCallback?.call(data is Map ? (data['message'] ?? 'Admin safety check: Are you safe?') : 'Admin safety check: Are you safe?');
     });
 
     socket.on('request_live_cam', (data) {
-      final active = data['active'] == true;
+      if (!isForCurrentDriver(data)) return;
+      final active = data is Map ? (data['active'] == true) : false;
       print('[SocketService] 📹 Live camera requested: $active');
       onLiveCamRequestCallback?.call(active);
     });
 
     socket.on('driver_message', (data) {
+      if (!isForCurrentDriver(data)) return;
       final msg = (data is Map ? (data['message'] ?? '') : data.toString()).toString();
       if (msg.isNotEmpty) {
         print('[SocketService] 📩 Received Admin Message: $msg');
@@ -262,11 +330,13 @@ class SocketService {
     });
 
     socket.on('admin_call_trigger', (data) {
+      if (!isForCurrentDriver(data)) return;
       VoiceService.speak("Admin is calling you. Please answer.");
-      onDriverAlertCallback?.call("INCOMING ADMIN CALL: ${data['phone']}");
+      onDriverAlertCallback?.call("INCOMING ADMIN CALL: ${data is Map ? data['phone'] : ''}");
     });
 
     socket.on('job_assigned', (data) {
+      if (!isForCurrentDriver(data)) return;
       print('[SocketService] 📦 New job assigned from Admin: $data');
       if (data is Map<String, dynamic>) {
         onJobAssignedCallback?.call(data);
@@ -282,7 +352,17 @@ class SocketService {
       }
     });
 
-    socket.on('pothole_broadcast', (data) {
+    socket.on('prompt_hazard_confirmation', (data) {
+      if (!isForCurrentDriver(data)) return;
+      print('[SocketService] 🔔 Driver Hazard Confirmation Prompt received: $data');
+      if (data is Map<String, dynamic>) {
+        onPromptHazardConfirmationCallback?.call(data);
+      } else if (data is Map) {
+        onPromptHazardConfirmationCallback?.call(Map<String, dynamic>.from(data));
+      }
+    });
+
+    socket.on('pothole_broadcast' , (data) {
       print('[SocketService] ⚠️ Received Pothole Hazard Broadcast: $data');
       if (data is Map<String, dynamic>) {
         onPotholeBroadcastCallback?.call(data);
@@ -301,6 +381,7 @@ class SocketService {
     });
 
     socket.on('admin_voice_broadcast', (data) {
+      if (!isForCurrentDriver(data)) return;
       print('[SocketService] 📢 Received Admin Voice Broadcast: $data');
       if (data is Map<String, dynamic>) {
         onVoiceBroadcastCallback?.call(data);
@@ -318,8 +399,87 @@ class SocketService {
 
     socket.on('geofence_updated', (data) {
       print('[SocketService] 🌐 Dynamic Geofence updated: $data');
-      if (data is Map && data['all'] is List) {
-        onGeofencesSyncCallback?.call(data['all']);
+      if (data is Map) {
+        final list = data['allGeofences'] ?? data['all'];
+        if (list is List) {
+          onGeofencesSyncCallback?.call(list);
+        }
+      }
+    });
+
+    socket.on('rule_violation_alert', (data) {
+      if (!isForCurrentDriver(data)) return;
+      print('[SocketService] 🛑 Driving violation alert received: $data');
+      if (data is Map) {
+        final map = Map<String, dynamic>.from(data);
+        final title = map['ruleTitle'] ?? map['ruleType'] ?? 'Driving Violation';
+        final desc = map['description'] ?? 'Safety rule breached';
+        final points = map['pointsDeducted'] ?? 15;
+        final rType = (map['ruleType'] ?? '').toString().toUpperCase();
+
+        // 1. Spoken voice announcement inside cabin
+        String spoken = "Warning! $title.";
+        if (rType.contains('BRAKE')) {
+          spoken = "Warning! Harsh braking detected. Decelerate smoothly to maintain traction.";
+        } else if (rType.contains('ACCEL') || rType.contains('LAUNCH')) {
+          spoken = "Advisory: Rapid acceleration surge detected. Accelerate gradually.";
+        } else if (rType.contains('TURN') || rType.contains('SWERVE')) {
+          spoken = "Caution! High-G cornering swerve detected. Slow down before turning.";
+        } else if (rType.contains('SPEED')) {
+          spoken = "Alert! Speed limit exceeded. Reduce vehicle speed immediately.";
+        }
+        VoiceService.speak(spoken);
+
+        // 2. Physical haptic vibration
+        SensorService.vibrate(duration: 800);
+        HapticService.heavyImpact();
+
+        // 3. System alert banner & notification
+        NotificationService.showSafetyAlert("⚠️ $title", "$desc (-$points PTS)");
+        onDriverAlertCallback?.call("⚠️ $title: $desc");
+
+        // 4. Update trip provider state
+        onRuleViolationCallback?.call(map);
+      }
+    });
+
+    socket.on('traffic_condition_update', (data) {
+      print('[SocketService] 🚦 Live Traffic Condition Update received: $data');
+      if (data is Map) {
+        final map = Map<String, dynamic>.from(data);
+        final level = (map['level'] ?? map['trafficLevel'] ?? 'MODERATE').toString().toUpperCase();
+        final roadName = map['roadName'] ?? 'Main Road';
+        final speedLimit = (map['speedLimit'] as num?)?.toDouble() ?? (level == 'HEAVY' ? 20.0 : (level == 'MODERATE' ? 35.0 : 50.0));
+        final delayMin = map['delayMinutes'] ?? (level == 'HEAVY' ? 12 : (level == 'MODERATE' ? 4 : 0));
+
+        String spoken = "Traffic update: $level congestion on $roadName. Dynamic speed limit $speedLimit kilometers per hour.";
+        if (level == 'HEAVY') {
+          spoken = "Attention! Severe traffic congestion ahead on $roadName. Dynamic speed limit reduced to ${speedLimit.toInt()} km/h. Estimated delay: $delayMin minutes.";
+        } else if (level == 'MODERATE') {
+          spoken = "Notice: Moderate traffic flow on $roadName. Advisory speed limit ${speedLimit.toInt()} km/h.";
+        } else if (level == 'CLEAR') {
+          spoken = "Traffic clear on $roadName. Normal speed limit ${speedLimit.toInt()} km/h restored.";
+        }
+
+        VoiceService.speak(spoken);
+        SensorService.vibrate(duration: 400);
+        HapticService.mediumImpact();
+        NotificationService.showSafetyAlert("🚦 TRAFFIC: $level", "Dynamic limit: ${speedLimit.toInt()} km/h ($roadName)");
+        onDriverAlertCallback?.call("🚦 $level TRAFFIC: Limit ${speedLimit.toInt()} km/h");
+        onTrafficUpdateCallback?.call(map);
+      }
+    });
+
+    socket.on('traffic_update', (data) {
+      if (data is Map) {
+        onTrafficUpdateCallback?.call(Map<String, dynamic>.from(data));
+      }
+    });
+
+    socket.on('traffic_snapshot', (data) {
+      print('[SocketService] 🚦 Received Traffic Corridors Snapshot: $data');
+      if (data is List) {
+        onTrafficSnapshotCallback?.call(data);
       }
     });
 
@@ -408,6 +568,17 @@ class SocketService {
       }
     });
 
+    socket.on('driver_account_terminated', (data) {
+      print('[SocketService] ⛔ DRIVER ACCOUNT TERMINATED RECEIVED: $data');
+      if (data is Map<String, dynamic>) {
+        onDriverAccountTerminatedCallback?.call(data);
+      } else if (data is Map) {
+        onDriverAccountTerminatedCallback?.call(Map<String, dynamic>.from(data));
+      } else {
+        onDriverAccountTerminatedCallback?.call({'reason': data?.toString() ?? 'Account deactivated by Fleet Command.'});
+      }
+    });
+
     socket.onDisconnect((_) {
        print('[SocketService] 🔌 Link Severed from host');
        connectionStatus = "Disconnected";
@@ -432,6 +603,7 @@ class SocketService {
   static Function(dynamic data)? onPotholeDetectedCallback;
   static Function(List<dynamic> list)? onPotholesSnapshotCallback;
   static Function(Map<String, dynamic> data)? onPotholeBroadcastCallback;
+  static Function(Map<String, dynamic> data)? onPromptHazardConfirmationCallback;
   static Function(Map<String, dynamic> data)? onBlindCurveWarningCallback;
   static Function(Map<String, dynamic> data)? onVoiceBroadcastCallback;
   static Function(List<dynamic> list)? onGeofencesSyncCallback;
@@ -458,6 +630,9 @@ class SocketService {
     String? driverName,
     String? regionId,
     String? region,
+    String? vehicleType,
+    String? vehiclePlate,
+    String? vehicleModel,
   }) {
     final payload = {
       'driverId': driverId,
@@ -467,6 +642,9 @@ class SocketService {
       'longitude': lng,
       'regionId': regionId,
       'region': region ?? regionId,
+      if (vehicleType != null && vehicleType.isNotEmpty) 'vehicleType': vehicleType,
+      if (vehiclePlate != null && vehiclePlate.isNotEmpty) 'vehiclePlate': vehiclePlate,
+      if (vehicleModel != null && vehicleModel.isNotEmpty) 'vehicleModel': vehicleModel,
       'timestamp': DateTime.now().toIso8601String(),
     };
     _lastShiftStatusPayload = payload;
@@ -476,8 +654,18 @@ class SocketService {
     }
   }
 
+  static void clearPendingTelemetry() {
+    _lastPendingGpsUpdate = null;
+    _offlineBuffer.clear();
+    _lastShiftStatusPayload = {
+      'status': 'offline',
+      'timestamp': DateTime.now().toIso8601String(),
+    };
+  }
+
   static void emitCrashAlert({
     required String driverId,
+    String? driverName,
     required String reason,
     required double lat,
     required double lng,
@@ -491,7 +679,10 @@ class SocketService {
   }) {
     final payload = {
       'driverId': driverId,
+      'driverName': driverName ?? 'Field Operator',
       'reason': reason,
+      'status': 'emergency',
+      'alertType': 'CRASH',
       'latitude': lat,
       'longitude': lng,
       'severity': 'CRITICAL',
@@ -563,6 +754,28 @@ class SocketService {
     });
   }
 
+    static void emitConfirmRoadHazard({
+    required String id,
+    required String hazardType,
+    required double lat,
+    required double lng,
+    String? roadName,
+    String? driverId,
+    String? driverName,
+  }) {
+    if (_socket == null || !_socket!.connected) return;
+    _socket?.emit('confirm_road_hazard', {
+      'id': id,
+      'hazardType': hazardType,
+      'latitude': lat,
+      'longitude': lng,
+      'roadName': roadName ?? 'Main Transit Corridor',
+      'driverId': driverId,
+      'driverName': driverName,
+      'timestamp': DateTime.now().toIso8601String(),
+    });
+  }
+
   static void emitRuleViolation(Map<String, dynamic> data) {
     if (_socket == null || !_socket!.connected) return;
     _socket?.emit('rule_violation_alert', data);
@@ -573,6 +786,24 @@ class SocketService {
     _socket?.emit('job_accepted', {
       'orderId': orderId,
       'driverName': driverName,
+    });
+  }
+
+  static void emitJobRejected({required String orderId, String? driverId, String? reason}) {
+    if (_socket == null || !_socket!.connected) return;
+    _socket?.emit('job_rejected', {
+      'orderId': orderId,
+      'driverId': driverId,
+      'reason': reason ?? 'Cancelled by driver',
+    });
+  }
+
+  static void emitOrderCancelled({required String orderId, String? driverId, String? reason}) {
+    if (_socket == null || !_socket!.connected) return;
+    _socket?.emit('order_cancelled', {
+      'orderId': orderId,
+      'driverId': driverId,
+      'reason': reason ?? 'Cancelled by driver',
     });
   }
 
@@ -614,6 +845,9 @@ class SocketService {
     String? driverName,
     String? regionId,
     String? region,
+    String? vehicleType,
+    String? vehiclePlate,
+    String? vehicleModel,
     String? deliveryFrom,
     String? deliveryTo,
     String? orderItems,
@@ -648,12 +882,21 @@ class SocketService {
     String? emergencyContactPhone,
     String? familyRelationship,
   }) {
+    final lowerName = (driverName ?? '').toLowerCase();
+    final lowerId = (driverId ?? '').toLowerCase();
+    if (lowerName.contains('unassigned') || lowerId.contains('unassigned') ) {
+      return;
+    }
+
     final payload = {
       'tripId': tripId,
       'driverId': driverId,
       'driverName': driverName,
       'regionId': regionId,
       'region': region ?? regionId,
+      if (vehicleType != null && vehicleType.isNotEmpty) 'vehicleType': vehicleType,
+      if (vehiclePlate != null && vehiclePlate.isNotEmpty) 'vehiclePlate': vehiclePlate,
+      if (vehicleModel != null && vehicleModel.isNotEmpty) 'vehicleModel': vehicleModel,
       'deliveryFrom': deliveryFrom,
       'deliveryTo': deliveryTo,
       'orderItems': orderItems,
@@ -717,6 +960,14 @@ class SocketService {
     required double lat,
     required double lng,
     String? vehiclePlate,
+    String? orderId,
+    bool? hasActiveOrder,
+    String? dropAddress,
+    String? pickupAddress,
+    double? dropLat,
+    double? dropLng,
+    String? packageItems,
+    double? totalAmount,
   }) {
     final payload = {
       'id': 'BRK-${DateTime.now().millisecondsSinceEpoch}',
@@ -732,6 +983,14 @@ class SocketService {
       'regionId': 'puttur_taluk',
       'status': 'emergency',
       'timestamp': DateTime.now().millisecondsSinceEpoch,
+      if (orderId != null) 'orderId': orderId,
+      if (hasActiveOrder != null) 'hasActiveOrder': hasActiveOrder,
+      if (dropAddress != null) 'dropAddress': dropAddress,
+      if (pickupAddress != null) 'pickupAddress': pickupAddress,
+      if (dropLat != null) 'dropLat': dropLat,
+      if (dropLng != null) 'dropLng': dropLng,
+      if (packageItems != null) 'packageItems': packageItems,
+      if (totalAmount != null) 'totalAmount': totalAmount,
     };
     if (_socket != null && _socket!.connected) {
       _socket?.emit('roadside_breakdown_alert', payload);
@@ -844,6 +1103,25 @@ class SocketService {
     if (_socket != null && _socket!.connected) {
       _socket?.emit('trip_telemetry_analysis', data);
     }
+  }
+
+  static void emitFatigueAlert({
+    required String driverId,
+    String? driverName,
+    required String fatigueType,
+    required int shiftMinutes,
+    double? earValue,
+  }) {
+    if (_socket == null || !_socket!.connected) return;
+    final payload = {
+      'driverId': driverId,
+      'driverName': driverName,
+      'fatigueType': fatigueType,
+      'shiftMinutes': shiftMinutes,
+      'earValue': earValue ?? 0.18,
+      'timestamp': DateTime.now().toUtc().toIso8601String(),
+    };
+    _socket?.emit('fatigue_alert', payload);
   }
 
   static void emitAvatarUpdate(Map<String, dynamic> data) {

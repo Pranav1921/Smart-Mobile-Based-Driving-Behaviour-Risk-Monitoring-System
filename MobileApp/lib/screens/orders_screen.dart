@@ -13,6 +13,7 @@ import '../services/map_navigation_service.dart';
 import '../services/sound_effect_service.dart';
 import '../widgets/mechanical_mission_slider.dart';
 import '../widgets/mechanical_lever_switch.dart';
+import '../widgets/roadside_breakdown_modal.dart';
 
 class OrdersScreen extends StatefulWidget {
   final VoidCallback? onNavigateToMap;
@@ -50,11 +51,54 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
     HapticService.lightImpact();
     SoundEffectService.playRelayLatch();
     await trip.loadBackendOrders();
-    if (trip.availableOrders.isEmpty && trip.activeOrder == null) {
-      await Future.delayed(const Duration(milliseconds: 300));
-      trip.assignRandomOrder();
-    }
     if (mounted) setState(() => _isLoadingOrders = false);
+  }
+
+  void _confirmCancelMissionDialog(BuildContext context, TripProvider trip, DeliveryOrder active) {
+    HapticService.mediumImpact();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: HardwarePalette.milledSurface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            const Icon(Icons.warning_amber_rounded, color: Color(0xFFDC2626), size: 24),
+            const SizedBox(width: 8),
+            Text("Abort Active Mission?", style: GoogleFonts.spaceGrotesk(fontWeight: FontWeight.bold, fontSize: 16)),
+          ],
+        ),
+        content: Text(
+          "Are you sure you want to cancel Mission #${active.id}?\n\nThis will terminate in-app navigation, cancel active roadside tow/relay requests, and return vehicle status to standby.",
+          style: GoogleFonts.spaceGrotesk(fontSize: 13, color: HardwarePalette.silkscreenSubtle),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text("KEEP MISSION", style: GoogleFonts.jetBrainsMono(fontWeight: FontWeight.bold, color: HardwarePalette.silkscreenDark)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFDC2626),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            onPressed: () {
+              Navigator.pop(ctx);
+              trip.cancelActiveOrder(reason: "Cancelled by driver via Dispatch Deck");
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text("Mission cancelled. Vehicle returned to standby."),
+                  backgroundColor: Color(0xFFDC2626),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            },
+            child: Text("ABORT MISSION", style: GoogleFonts.jetBrainsMono(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -85,8 +129,9 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
           ),
         ),
         actions: [
+
           IconButton(
-            tooltip: "Request Sector Mission",
+            tooltip: "Poll Sector Dispatch",
             icon: const Icon(Icons.refresh_rounded, color: HardwarePalette.signalEmerald, size: 22),
             onPressed: () => _refreshOrders(trip),
           ),
@@ -182,19 +227,39 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  "Tap refresh to poll new dispatch packets from sector hub.",
+                  "Missions spawn only on-demand when simulated or dispatched by fleet HQ.",
                   textAlign: TextAlign.center,
                   style: GoogleFonts.outfit(fontSize: 12, color: HardwarePalette.silkscreenMuted),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
                 ElevatedButton.icon(
-                  onPressed: () => _refreshOrders(trip),
+                  onPressed: () async {
+                    HapticService.heavyImpact();
+                    final ord = await trip.generateMockOrder();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text("Simulated mission generated: ${ord.id}"),
+                          backgroundColor: const Color(0xFFFF5722),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    }
+                  },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: HardwarePalette.signalEmerald,
+                    backgroundColor: const Color(0xFFFF5722),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
-                  icon: const Icon(Icons.refresh, color: Colors.white, size: 16),
-                  label: Text("POLL MISSIONS", style: GoogleFonts.jetBrainsMono(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white)),
+                  icon: const Icon(Icons.rocket_launch_rounded, color: Colors.white, size: 16),
+                  label: Text("SIMULATE MISSION", style: GoogleFonts.jetBrainsMono(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white)),
+                ),
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: () => _refreshOrders(trip),
+                  icon: const Icon(Icons.refresh, size: 14, color: Color(0xFF64748B)),
+                  label: Text("POLL HQ DISPATCH", style: GoogleFonts.jetBrainsMono(fontSize: 10, color: const Color(0xFF64748B))),
                 ),
               ],
             ),
@@ -271,15 +336,62 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
             ],
           ),
           const SizedBox(height: 14),
-          MechanicalMissionSlider(
+          SizedBox(
+            width: double.infinity,
             height: 48,
-            label: "SWIPE TO ACCEPT",
-            completedLabel: "ACCEPTED",
-            onAction: () async {
-              trip.acceptOrder(order);
-              await Future.delayed(const Duration(milliseconds: 300));
-              _tabController.animateTo(1);
-            },
+            child: ElevatedButton.icon(
+              onPressed: () {
+                HapticService.heavyImpact();
+                SoundEffectService.playRelayLatch(isEngage: true);
+                trip.acceptOrder(order);
+                _tabController.animateTo(1);
+                widget.onNavigateToMap?.call();
+              },
+              icon: const Icon(Icons.flash_on_rounded, color: Colors.black, size: 20),
+              label: Text(
+                "⚡ ACCEPT & START MISSION",
+                style: GoogleFonts.spaceGrotesk(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.8,
+                  color: Colors.black,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF00FF9D),
+                elevation: 3,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () {
+                HapticService.lightImpact();
+                trip.rejectOrder(order);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text("Order #${order.id} dismissed."),
+                    backgroundColor: const Color(0xFF475569),
+                    behavior: SnackBarBehavior.floating,
+                    duration: const Duration(seconds: 1),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.close_rounded, size: 14, color: Color(0xFFEF4444)),
+              label: Text(
+                "DISMISS ORDER",
+                style: GoogleFonts.jetBrainsMono(
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFFEF4444),
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -537,39 +649,211 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
                   ),
                 ],
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 10),
 
-              // Complete mission lever
-              MechanicalMissionSlider(
-                label: "SWIPE TO COMPLETE DELIVERY",
-                completedLabel: "DELIVERY CONCLUDED // CREDITED",
-                accentColor: HardwarePalette.signalEmerald,
-                icon: Icons.check_circle_rounded,
-                onAction: () async {
-                  final completedTrip = await trip.completeActiveOrder();
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Row(
-                          children: [
-                            const Icon(Icons.stars_rounded, color: Colors.amberAccent, size: 20),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                "Delivered! +₹${(completedTrip.payout ?? 0.0).toInt()} & +${completedTrip.pointsEarned} PTS (${completedTrip.safetyScore.toInt()}% Safe Driving Bonus)",
-                                style: const TextStyle(fontWeight: FontWeight.w700),
-                              ),
-                            ),
-                          ],
+              // Roadside Breakdown & 30/70 Relay Dual Bar
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        HapticService.selectionClick();
+                        RoadsideBreakdownModal.show(context);
+                      },
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(
+                          color: trip.isRoadsideBreakdownDispatched ? const Color(0xFFDC2626) : const Color(0xFFEF4444),
+                          width: 1.5,
                         ),
-                        backgroundColor: const Color(0xFF065F46),
-                        behavior: SnackBarBehavior.floating,
+                        backgroundColor: trip.isRoadsideBreakdownDispatched ? const Color(0xFFFEF2F2) : const Color(0xFFFEF2F2),
+                        padding: const EdgeInsets.symmetric(vertical: 11),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
-                    );
-                  }
-                  await Future.delayed(const Duration(milliseconds: 400));
-                },
+                      icon: Icon(
+                        Icons.build_circle_rounded,
+                        color: trip.isRoadsideBreakdownDispatched ? const Color(0xFFDC2626) : const Color(0xFFDC2626),
+                        size: 17,
+                      ),
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          trip.isRoadsideBreakdownDispatched ? "🚨 TOW DISPATCHED" : "🚨 TOW SOS",
+                          style: GoogleFonts.spaceGrotesk(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                            color: const Color(0xFFDC2626),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        HapticService.selectionClick();
+                        trip.requestCrossDeliveryHandover();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text("🤝 30/70 Relay Handover Broadcasted! 30% base payment reserved for you; 70% bounty for relief driver."),
+                            backgroundColor: Color(0xFFD97706),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      },
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(
+                          color: trip.isHandoverRequested ? const Color(0xFFD97706) : const Color(0xFFF59E0B),
+                          width: 1.5,
+                        ),
+                        backgroundColor: trip.isHandoverRequested ? const Color(0xFFFFFBEB) : const Color(0xFFFFFBEB),
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      icon: Icon(
+                        Icons.swap_horiz_rounded,
+                        color: trip.isHandoverRequested ? const Color(0xFFD97706) : const Color(0xFFD97706),
+                        size: 17,
+                      ),
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          trip.isHandoverRequested ? "🤝 30% RESERVED" : "🤝 30/70 RELAY",
+                          style: GoogleFonts.spaceGrotesk(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                            color: const Color(0xFFD97706),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+
+              // Active Incident / Handover Feedback Banners
+              if (trip.isRoadsideBreakdownDispatched) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEF2F2),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFEF4444)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.build_circle_rounded, color: Color(0xFFDC2626), size: 14),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          "🚨 Tow SOS active for ${trip.activeBreakdownType ?? 'Stalled'}. Recovery alerted.",
+                          style: GoogleFonts.spaceGrotesk(fontSize: 10, fontWeight: FontWeight.bold, color: const Color(0xFFDC2626)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              if (trip.isHandoverRequested) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEF3C7),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFF59E0B)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.handshake_rounded, color: Color(0xFFD97706), size: 14),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          "🤝 30/70 Relay active: ₹${(active.payoutAmount * 0.3).round()} (30% split) guaranteed for you.",
+                          style: GoogleFonts.spaceGrotesk(fontSize: 10, fontWeight: FontWeight.bold, color: const Color(0xFFB45309)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 14),
+
+              // Complete mission single-tap button
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton.icon(
+                  onPressed: () async {
+                    HapticService.heavyImpact();
+                    SoundEffectService.playRelayLatch(isEngage: true);
+                    final completedTrip = await trip.completeActiveOrder();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Row(
+                            children: [
+                              const Icon(Icons.stars_rounded, color: Colors.amberAccent, size: 20),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  "Delivered! +₹${(completedTrip.payout ?? 0.0).toInt()} & +${completedTrip.pointsEarned} PTS (${completedTrip.safetyScore.toInt()}% Safe Driving Bonus)",
+                                  style: const TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ],
+                          ),
+                          backgroundColor: const Color(0xFF065F46),
+                          behavior: SnackBarBehavior.floating,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.check_circle_rounded, color: Colors.white, size: 22),
+                  label: Text(
+                    "CONFIRM DELIVERY & COMPLETE",
+                    style: GoogleFonts.spaceGrotesk(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.8,
+                      color: Colors.white,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF059669),
+                    elevation: 3,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // Cancel Active Mission Button
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => _confirmCancelMissionDialog(context, trip, active),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Color(0xFFEF4444), width: 1.5),
+                    backgroundColor: const Color(0xFFFEF2F2),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  icon: const Icon(Icons.cancel_outlined, color: Color(0xFFDC2626), size: 17),
+                  label: Text(
+                    "CANCEL ORDER / ABORT MISSION",
+                    style: GoogleFonts.spaceGrotesk(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w900,
+                      color: const Color(0xFFDC2626),
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ),
               ),
             ],
           ),

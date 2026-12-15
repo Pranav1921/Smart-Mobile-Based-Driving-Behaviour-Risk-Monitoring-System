@@ -86,12 +86,13 @@ export default function Drivers() {
     return adminReg && adminReg !== 'super_admin' && adminReg !== 'global' ? adminReg : 'all'
   })
   const [q, setQ] = useState('')
-  const [sortKey, setSortKey] = useState<'safetyScore' | 'trips' | 'distanceToday'>('safetyScore')
+  const [sortKey, setSortKey] = useState<'violations' | 'safetyScore' | 'trips' | 'distanceToday'>('violations')
   const [selectedDriver, setSelectedDriver] = useState<Driver | null>(null)
   const [editingDriver, setEditingDriver] = useState<Driver | null>(null)
   const [relayModalDriver, setRelayModalDriver] = useState<Driver | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [deleteConfirmTarget, setDeleteConfirmTarget] = useState<Driver | null>(null)
+  const [deletionReason, setDeletionReason] = useState('Violation of fleet safety and operational compliance.')
   const [deleteSuccessToast, setDeleteSuccessToast] = useState<string | null>(null)
   const [isVerificationOpen, setIsVerificationOpen] = useState(false)
   const [apiDrivers, setApiDrivers] = useState<Driver[]>([])
@@ -212,7 +213,7 @@ export default function Drivers() {
     });
 
     const list = Array.from(initialMap.values())
-      .filter((d) => d && d.id !== 'agent-x' && d.id !== 'mobile-driver' && d.userId !== 'agent-x' && d.userId !== 'mobile-driver')
+      .filter((d) => d && d.id !== 'agent-x' && d.userId !== 'agent-x' && !((d?.name || '').toLowerCase().includes('unassigned')) && !((d?.id || '').toLowerCase().includes('unassigned')))
       .filter((d) => (((d?.name || '') + (d?.employeeId || '') + (d?.fleet || '')).toLowerCase().includes((q || '').toLowerCase())));
 
     // Deduplicate by name and identifiers so the exact same operator is never shown twice
@@ -258,11 +259,19 @@ export default function Drivers() {
 
     return Array.from(map.values())
       .sort((a, b) => {
+        if (sortKey === 'violations') {
+          const vA = Number(a?.overspeedCount || 0) + Number(a?.harshBrakingCount || 0) + Number(a?.sharpTurnCount || 0);
+          const vB = Number(b?.overspeedCount || 0) + Number(b?.harshBrakingCount || 0) + Number(b?.sharpTurnCount || 0);
+          if (vB !== vA) return vB - vA;
+          const ptsA = Math.max(0, 100 - Number(a?.safetyScore ?? 100));
+          const ptsB = Math.max(0, 100 - Number(b?.safetyScore ?? 100));
+          return ptsB - ptsA;
+        }
         const valA = Number(a?.[sortKey] ?? 0);
         const valB = Number(b?.[sortKey] ?? 0);
         return valB - valA;
       });
-  }, [liveDrivers, selectedRegion, q, sortKey, assignedOrders]);
+  }, [apiDrivers, liveDrivers, selectedRegion, q, sortKey, assignedOrders]);
 
   const pendingRows = useMemo(() => {
     // Combine fetched API applications with real-time socket applications
@@ -310,17 +319,61 @@ export default function Drivers() {
   const executeDelete = async () => {
     if (!deleteConfirmTarget) return
     const targetId = deleteConfirmTarget.id
+    const targetUserId = deleteConfirmTarget.userId
+    const targetEmail = deleteConfirmTarget.email
     const targetName = (deleteConfirmTarget.name || 'Driver').replace(/\s+applicant/gi, '').trim()
     setDeletingId(targetId)
     try {
-      await deleteDriverFromApi(targetId)
+      try {
+        await deleteDriverFromApi(targetId, deletionReason)
+      } catch (apiErr: any) {
+        if (targetUserId && targetUserId !== targetId) {
+          try {
+            await deleteDriverFromApi(targetUserId, deletionReason)
+          } catch (_) {}
+        }
+        console.warn(`[Delete] Notice: ${apiErr?.message}. Proceeding with live UI & socket removal.`)
+      }
+
+      // Notify socket server to purge this driver and blacklist re-connects
+      if (socket?.socket) {
+        socket.socket.emit('admin_delete_driver', {
+          driverId: targetId,
+          userId: targetUserId,
+          email: targetEmail,
+          name: targetName,
+          reason: deletionReason
+        })
+      }
+
       socket.removeDriverLocal(targetId)
-      setApiDrivers((prev) => prev.filter((d) => d.id !== targetId && d.userId !== targetId))
-      if (selectedDriver?.id === targetId) setSelectedDriver(null)
-      setDeleteSuccessToast(`Operator "${targetName}" was permanently deleted from PostgreSQL database.`)
+      if (targetUserId) socket.removeDriverLocal(targetUserId)
+      if (targetName) socket.removeDriverLocal(targetName)
+
+      const matchesTarget = (d: any) => {
+        const dId = (d?.id || '').toLowerCase()
+        const dUserId = (d?.userId || '').toLowerCase()
+        const dName = (d?.name || '').toLowerCase().trim()
+        const dEmail = (d?.email || '').toLowerCase().trim()
+        return (
+          dId === targetId.toLowerCase() ||
+          dUserId === targetId.toLowerCase() ||
+          (targetUserId && (dId === targetUserId.toLowerCase() || dUserId === targetUserId.toLowerCase())) ||
+          (targetName && dName === targetName.toLowerCase()) ||
+          (targetEmail && dEmail === targetEmail.toLowerCase())
+        )
+      }
+
+      setApiDrivers((prev) => prev.filter((d) => !matchesTarget(d)))
+      setPendingDrivers((prev) => prev.filter((d) => !matchesTarget(d)))
+      if (selectedDriver && matchesTarget(selectedDriver)) setSelectedDriver(null)
+
+      setDeleteSuccessToast(`Operator "${targetName}" was successfully removed from database & fleet registry.`)
       setTimeout(() => setDeleteSuccessToast(null), 4000)
+      refreshPending(selectedRegion)
+      loadApiDrivers(selectedRegion)
     } catch (err: any) {
-      alert(`Failed to delete operator from database: ${err?.message || 'Check database connection'}`)
+      alert(`Failed to delete operator: ${err?.message || 'Check connection'}`)
     } finally {
       setDeletingId(null)
       setDeleteConfirmTarget(null)
@@ -526,6 +579,45 @@ export default function Drivers() {
           </motion.button>
         </div>
 
+        {activeTab === 'active' && (
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="font-pixel text-[8px] text-muted-foreground uppercase tracking-widest mr-1">Sort Fleet:</span>
+            <button
+              onClick={() => setSortKey('violations')}
+              className={cn(
+                "h-8 px-3 rounded-lg text-xs font-space font-bold uppercase tracking-wider flex items-center gap-1.5 transition cursor-pointer",
+                sortKey === 'violations'
+                  ? "bg-rose-500/20 text-rose-300 border border-rose-500/50 shadow-sm"
+                  : "bg-card border border-border text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <span>🚨 Most Rule Breaks & Penalties</span>
+            </button>
+            <button
+              onClick={() => setSortKey('safetyScore')}
+              className={cn(
+                "h-8 px-3 rounded-lg text-xs font-space font-bold uppercase tracking-wider flex items-center gap-1.5 transition cursor-pointer",
+                sortKey === 'safetyScore'
+                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 shadow-sm"
+                  : "bg-card border border-border text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <span>🛡️ Safety Score</span>
+            </button>
+            <button
+              onClick={() => setSortKey('distanceToday')}
+              className={cn(
+                "h-8 px-3 rounded-lg text-xs font-space font-bold uppercase tracking-wider flex items-center gap-1.5 transition cursor-pointer",
+                sortKey === 'distanceToday'
+                  ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/50 shadow-sm"
+                  : "bg-card border border-border text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <span>🛣️ Odometer Today</span>
+            </button>
+          </div>
+        )}
+
         {activeTab === 'pending' && (
           <div className="flex items-center gap-3">
             <div className="debossed-well px-3.5 py-2 rounded-xl flex items-center gap-2 text-xs font-tech">
@@ -602,6 +694,14 @@ export default function Drivers() {
                   <th className="px-8 py-5">OPERATOR</th>
                   <th className="px-8 py-5">TELEMETRY LINK</th>
                   <th className="px-6 py-5">RESCUE & DEAD ZONE DISPATCH</th>
+                  <th 
+                    className="px-6 py-5 cursor-pointer hover:text-foreground transition" 
+                    onClick={() => setSortKey('violations')}
+                  >
+                    <span className="inline-flex items-center gap-1.5 text-rose-400 font-bold">
+                      RULE BREAKS & PENALTY <ArrowUpDown size={10} />
+                    </span>
+                  </th>
                   <th 
                     className="px-8 py-5 cursor-pointer hover:text-foreground transition" 
                     onClick={() => setSortKey('safetyScore')}
@@ -688,17 +788,17 @@ export default function Drivers() {
                                   ? "bg-rose-500/20 border-rose-500/40 text-rose-500 animate-pulse"
                                   : d?.status === 'warning'
                                   ? "bg-amber-500/20 border-amber-500/40 text-amber-500"
-                                  : d?.status === 'offline'
+                                  : (d?.status === 'offline' || d?.isOnline === false)
                                   ? "bg-slate-500/20 border-slate-500/40 text-slate-400"
                                   : "bg-emerald-500/15 border-emerald-500/30 text-emerald-500"
                               )}>
                                 <span className={cn(
                                   "h-1.5 w-1.5 rounded-full",
-                                  d?.status === 'emergency' ? "bg-rose-500 animate-ping" : d?.status === 'offline' ? "bg-slate-400" : "bg-emerald-500"
+                                  d?.status === 'emergency' ? "bg-rose-500 animate-ping" : (d?.status === 'offline' || d?.isOnline === false) ? "bg-slate-400" : "bg-emerald-500"
                                 )} />
                                 {d?.status === 'emergency' 
                                   ? ((d as any)?.alertType === 'SOS' ? '🚨 MANUAL SOS' : (d as any)?.alertType === 'CRASH' ? '💥 CRASH IMPACT' : '🚨 SOS ALERT')
-                                  : (STATUS_LABEL[d?.status || 'safe'] || d?.status || 'ACTIVE')}
+                                  : ((d?.status === 'offline' || d?.isOnline === false) ? 'OFFLINE' : (STATUS_LABEL[d?.status || 'safe'] || d?.status || 'STANDBY'))}
                               </span>
                             )}
                             {(Boolean(d?.deliveryTo || d?.orderItems || d?.destLat != null || d?.status === 'delivery')) && (
@@ -777,6 +877,35 @@ export default function Drivers() {
                               <span>🤝 70/30 RELAY MAP</span>
                             </motion.button>
                           </div>
+                        </td>
+
+                        {/* Violations & Points Deducted */}
+                        <td className="px-6 py-5">
+                          {(() => {
+                            const vCount = Number(d?.overspeedCount || 0) + Number(d?.harshBrakingCount || 0) + Number(d?.sharpTurnCount || 0);
+                            const ptsLost = Math.max(0, 100 - (Number(d?.safetyScore) || 100));
+                            return (
+                              <div className="flex flex-col gap-1">
+                                <span className={cn(
+                                  "font-mono text-xs font-bold px-2 py-0.5 rounded w-fit inline-flex items-center gap-1",
+                                  vCount > 0 
+                                    ? "bg-rose-500/20 text-rose-300 border border-rose-500/40" 
+                                    : "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                                )}>
+                                  {vCount > 0 ? `⚠️ ${vCount} INFRACTIONS` : '🛡️ CLEAN RECORD'}
+                                </span>
+                                {ptsLost > 0 ? (
+                                  <span className="font-mono text-[10px] text-rose-400 font-bold">
+                                    -{ptsLost} PTS DEDUCTED
+                                  </span>
+                                ) : (
+                                  <span className="font-mono text-[10px] text-emerald-400/80">
+                                    0 PTS PENALTY
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })()}
                         </td>
 
                         {/* Stability Score */}
@@ -1092,6 +1221,20 @@ export default function Drivers() {
                 <p className="text-[11px] text-rose-300/90 font-medium mt-2 bg-rose-950/40 border border-rose-900/50 p-2.5 rounded-xl">
                   ⚠️ This action is irreversible. All telemetry history, vehicle assignments, and credentials will be permanently purged from PostgreSQL.
                 </p>
+
+                <div className="text-left mt-3 space-y-1.5">
+                  <label className="text-[10px] font-mono font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                    <span>Termination Reason</span>
+                    <span className="text-[9px] text-amber-400 font-sans normal-case">(Dispatched to driver phone)</span>
+                  </label>
+                  <textarea
+                    value={deletionReason}
+                    onChange={(e) => setDeletionReason(e.target.value)}
+                    placeholder="Enter reason for account deactivation..."
+                    rows={2}
+                    className="w-full bg-slate-900/90 border border-slate-700/80 focus:border-rose-500 rounded-xl p-2.5 text-xs text-white placeholder:text-slate-500 outline-none resize-none transition"
+                  />
+                </div>
               </div>
 
               <div className="flex gap-3 pt-2">

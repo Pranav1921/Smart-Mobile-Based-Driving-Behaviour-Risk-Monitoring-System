@@ -1,5 +1,5 @@
 import { eventRepository } from '../repositories/event.repository';
-import { organizationRepository } from '../repositories/organization.repository';
+oimport { organizationRepository } from '../repositories/organization.repository';
 import { prisma } from '../database/client';
 import { socketManager } from '../sockets/socket.manager';
 import { EventType, Severity, NotificationType, Event } from '@prisma/client';
@@ -59,11 +59,9 @@ export class EventService {
 
     // Save persistent dashboard notifications for critical alerts
     if (severity === Severity.HIGH || severity === Severity.CRITICAL) {
-      const message = `Critical alert: ${
-        data.eventType
-      } detected. Coordinates: (${data.latitude}, ${
-        data.longitude
-      }). Priority level: ${severity}`;
+      const message = `Critical alert: ${data.eventType
+        } detected. Coordinates: (${data.latitude}, ${data.longitude
+        }). Priority level: ${severity}`;
 
       // Notify organization managers
       const admins = await prisma.user.findMany({
@@ -126,7 +124,7 @@ export class EventService {
   }
 
   async getEventsList(
-    organizationId?: string,
+    _organizationId?: string,
     query: {
       skip?: number;
       take?: number;
@@ -135,7 +133,7 @@ export class EventService {
       severity?: Severity;
     } = {}
   ): Promise<{ events: Event[]; count: number }> {
-    const where: any = organizationId ? { organizationId } : {};
+    const where: any = {};
     if (query.driverId) {
       where.driverId = query.driverId;
     }
@@ -147,15 +145,15 @@ export class EventService {
     }
 
     const skip = Number(query.skip) || 0;
-    const take = Number(query.take) || 10;
+    const take = Number(query.take) || 100;
 
-    const events = await eventRepository.findMany({
+    let events = await eventRepository.findMany({
       skip,
       take,
       where,
       orderBy: { timestamp: 'desc' },
     });
-    const count = await eventRepository.count(where);
+    let count = await eventRepository.count(where);
 
     return { events, count };
   }

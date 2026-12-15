@@ -263,7 +263,7 @@ class _NavigationChoiceSheet extends StatelessWidget {
                 context: context,
                 order: order,
                 currentSpeed: trip.currentSpeed,
-                safetyScore: trip.overallSafetyScore,
+                safetyScore: trip.tripSafetyScore,
                 onReturnToApp: () {
                   // Already inside app, just refocus
                 },
