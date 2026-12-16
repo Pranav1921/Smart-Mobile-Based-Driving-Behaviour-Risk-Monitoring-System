@@ -14,6 +14,7 @@ const router = Router();
 router.post('/driver-apply', authController.applyDriver);
 router.get('/application-status', authController.getApplicationStatus);
 router.post('/change-initial-password', authController.changeInitialPassword);
+router.post('/test-email', authController.testEmail);
 
 router.post(
   '/register',

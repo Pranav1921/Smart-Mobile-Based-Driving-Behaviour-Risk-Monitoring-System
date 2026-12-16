@@ -102,5 +102,28 @@ export class AuthController {
       next(error);
     }
   }
+
+  async testEmail(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { to } = req.body;
+      const targetEmail = to || process.env.SMTP_USER || 'pranavku2119@gmail.com';
+      const { emailService } = await import('../services/email.service');
+      const sent = await emailService.sendDriverApprovalEmail({
+        toEmail: targetEmail,
+        driverName: 'Test Driver',
+        driverCode: 'DRV-TEST-2026-001',
+        tempPassword: 'SmartPass#2026',
+        zone: 'Puttur Command Hub',
+      });
+      res.status(200).json({
+        status: sent ? 'success' : 'fail',
+        message: sent ? `Test credentials email successfully sent to ${targetEmail}` : `Failed to send email. Check SMTP settings.`,
+        sent,
+        targetEmail,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 export const authController = new AuthController();
