@@ -47,9 +47,12 @@ Thumbs.db
 *.env
 .env.*
 !.env.example
+full_database_bundle.zip
 
 # Gradle & Build Caches
 .gradle/
+.gradle_temp/
+**/.gradle_temp/
 **/build/
 Esp32SafetyApp/.gradle/
 Esp32SafetyApp/build/
@@ -61,3 +64,7 @@ backend/logs/*
 !backend/logs/.gitkeep
 MobileApp/build_info.txt
 MobileApp/build_log.txt
+
+# Local Scratch & Temp Scripts
+scratch/
+scratch_*.py
