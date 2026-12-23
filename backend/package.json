@@ -4,7 +4,7 @@
   "description": "Production-ready backend for Smart Mobile-Based Driving Behaviour & Risk Monitoring System",
   "main": "dist/server.js",
   "scripts": {
-    "build": "tsc",
+    "build": "npx prisma generate --schema=src/prisma/schema.prisma && tsc",
     "start": "node dist/server.js",
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
     "db:migrate": "npx prisma migrate dev --schema=src/prisma/schema.prisma",

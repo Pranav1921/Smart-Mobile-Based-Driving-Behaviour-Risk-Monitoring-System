@@ -53,8 +53,8 @@ async function fetchWithAuth(url: string, options: RequestInit = {}): Promise<Re
 
   let res = await fetch(url, { ...options, headers });
 
-  // If unauthorized (expired or invalid token), refresh token and retry once
-  if (res.status === 401) {
+  // If unauthorized or forbidden (expired, invalid, or wrong-role token), refresh token and retry once
+  if (res.status === 401 || res.status === 403) {
     token = await getValidJwtToken(true);
     if (token) {
       headers.set('Authorization', `Bearer ${token}`);
@@ -110,7 +110,7 @@ export async function updateDriverInApi(id: string, data: any): Promise<any> {
     throw err;
   }
 }
-export async function fetchPendingDrivers(zone?: string): Promise<any[]> {
+export async function fetchPendingDrivers(zone?: string): Promise<any[] | null> {
   try {
     const url = zone && zone.toLowerCase() !== 'all'
       ? `${API_BASE_URL}/drivers/pending?zone=${encodeURIComponent(zone)}`
@@ -121,7 +121,7 @@ export async function fetchPendingDrivers(zone?: string): Promise<any[]> {
     return json.data || [];
   } catch (err) {
     console.error('Failed to fetch pending drivers:', err);
-    return [];
+    return null;
   }
 }
 

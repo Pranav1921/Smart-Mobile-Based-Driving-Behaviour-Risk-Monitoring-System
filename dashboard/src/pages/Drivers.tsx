@@ -144,7 +144,9 @@ export default function Drivers() {
     const targetRegion = region !== undefined ? region : selectedRegion
     try {
       const data = await fetchPendingDrivers(targetRegion !== 'all' ? targetRegion : 'all')
-      setPendingDrivers(data)
+      if (Array.isArray(data)) {
+        setPendingDrivers(data)
+      }
     } catch (_) {}
     finally {
       setPendingLoading(false)

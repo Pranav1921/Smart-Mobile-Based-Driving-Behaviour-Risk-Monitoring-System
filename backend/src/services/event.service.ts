@@ -1,5 +1,5 @@
 import { eventRepository } from '../repositories/event.repository';
-oimport { organizationRepository } from '../repositories/organization.repository';
+import { organizationRepository } from '../repositories/organization.repository';
 import { prisma } from '../database/client';
 import { socketManager } from '../sockets/socket.manager';
 import { EventType, Severity, NotificationType, Event } from '@prisma/client';

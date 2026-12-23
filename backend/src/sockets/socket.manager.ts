@@ -136,7 +136,7 @@ interface AutonomousDemoVehicle {
   status: 'safe' | 'warning' | 'emergency';
 }
 
-const AUTONOMOUS_DEMO_FLEET: AutonomousDemoVehicle[] = [
+export const AUTONOMOUS_DEMO_FLEET: AutonomousDemoVehicle[] = [
   {
     id: 'DRV-SCOOT-01',
     name: 'Ananya Rao (Scooter)',
@@ -1052,154 +1052,7 @@ export class SocketManager {
       allowEIO3: true, // Enable compatibility with older Socket.IO clients (like Flutter socket_io_client 1.x/2.x)
     });
 
-    // Initialize autonomous demo fleet into liveDrivers immediately
-    AUTONOMOUS_DEMO_FLEET.forEach((v) => {
-      const activeOrder = {
-        id: v.orderId,
-        orderId: v.orderId,
-        items: v.orderItems,
-        from: v.deliveryFrom,
-        to: v.deliveryTo,
-        amount: v.orderAmount,
-        destLat: v.destLat,
-        destLng: v.destLng,
-        status: 'IN_TRANSIT',
-      };
-      liveDrivers.set(v.id, {
-        id: v.id,
-        driverId: v.id,
-        userId: v.id,
-        name: v.name,
-        driverName: v.name,
-        organizationId: 'demo-org',
-        latitude: v.lat,
-        longitude: v.lng,
-        speed: v.speed,
-        heading: v.heading,
-        status: v.status || 'safe',
-        lastSeen: new Date().toISOString(),
-        isOnline: true,
-        safetyScore: 98,
-        regionId: 'puttur_taluk',
-        region: 'Puttur Taluk',
-        vehicleType: v.vehicleType,
-        appliedVehicle: v.vehicleType,
-        vehiclePlate: v.plate,
-        vehicleId: v.plate,
-        vehicleModel: v.vehicle,
-        phone: '+91 98765 43210',
-        email: `${v.id.toLowerCase()}@smartdrive.ai`,
-        deliveryFrom: v.deliveryFrom,
-        deliveryTo: v.deliveryTo,
-        orderItems: v.orderItems,
-        destLat: v.destLat,
-        destLng: v.destLng,
-        orderAmount: v.orderAmount,
-        orderId: v.orderId,
-        activeOrder,
-        isAutonomous: true,
-      });
-    });
-
-    // ── Continuous 5-Vehicle Autonomous Fleet Movement Engine (Every 1.2s) ──
-    setInterval(() => {
-      if (!this.io) return;
-      AUTONOMOUS_DEMO_FLEET.forEach((v) => {
-        const existing = liveDrivers.get(v.id);
-
-        // If driver has an active emergency (5.2G crash / SOS), DO NOT move or overwrite status!
-        if (existing?.status === 'emergency') {
-          return;
-        }
-
-        // If driver is currently inside a simulated dead zone or marked offline, DO NOT emit online updates!
-        if ((existing as any)?.isDeadZone === true || existing?.status === 'offline') {
-          return;
-        }
-
-        // Advance coordinate position
-        v.lat += v.stepLat;
-        v.lng += v.stepLng;
-
-        // Bounce back if hitting sector bounds and adjust heading smoothly
-        if (v.lat > v.maxLat || v.lat < v.minLat) {
-          v.stepLat = -v.stepLat;
-          v.heading = (v.heading + 180) % 360;
-        }
-        if (v.lng > v.maxLng || v.lng < v.minLng) {
-          v.stepLng = -v.stepLng;
-          v.heading = (v.heading + 90) % 360;
-        }
-
-        // Slight speed oscillation for realistic telemetry (unless manual speed override is active)
-        let currentSpeed = (existing as any)?.manualSpeed !== undefined ? (existing as any).manualSpeed : v.speed;
-        if ((existing as any)?.manualSpeed === undefined && currentSpeed > 0) {
-          const speedJitter = Math.floor(Math.random() * 5) - 2;
-          currentSpeed = Math.max(22, Math.min(65, v.speed + speedJitter));
-        }
-
-        // Active Order: preserve existing activeOrder if user modified it (e.g. cancelled, delivered, or reassigned)
-        let activeOrder = (existing as any)?.activeOrder;
-        if (activeOrder === undefined) {
-          activeOrder = {
-            id: v.orderId,
-            orderId: v.orderId,
-            items: v.orderItems,
-            from: v.deliveryFrom,
-            to: v.deliveryTo,
-            amount: v.orderAmount,
-            destLat: v.destLat,
-            destLng: v.destLng,
-            status: 'IN_TRANSIT',
-          };
-        }
-
-        const destLat = existing?.destLat !== undefined ? existing.destLat : (activeOrder ? activeOrder.destLat : undefined);
-        const destLng = existing?.destLng !== undefined ? existing.destLng : (activeOrder ? activeOrder.destLng : undefined);
-        const status = existing?.status || v.status || 'safe';
-        const safetyScore = existing?.safetyScore !== undefined ? existing.safetyScore : 98;
-
-        const payload: LiveDriver = {
-          id: v.id,
-          driverId: v.id,
-          userId: v.id,
-          name: v.name,
-          driverName: v.name,
-          organizationId: 'demo-org',
-          latitude: v.lat,
-          longitude: v.lng,
-          speed: currentSpeed,
-          heading: v.heading,
-          status: status,
-          lastSeen: new Date().toISOString(),
-          isOnline: true,
-          safetyScore: safetyScore,
-          regionId: 'puttur_taluk',
-          region: 'Puttur Taluk',
-          vehicleType: v.vehicleType,
-          appliedVehicle: v.vehicleType,
-          vehiclePlate: v.plate,
-          vehicleId: v.plate,
-          vehicleModel: v.vehicle,
-          phone: '+91 98765 43210',
-          email: `${v.id.toLowerCase()}@smartdrive.ai`,
-          deliveryFrom: existing?.deliveryFrom || (activeOrder ? activeOrder.from : v.deliveryFrom),
-          deliveryTo: existing?.deliveryTo || (activeOrder ? activeOrder.to : v.deliveryTo),
-          orderItems: existing?.orderItems || (activeOrder ? activeOrder.items : v.orderItems),
-          destLat: destLat,
-          destLng: destLng,
-          orderAmount: existing?.orderAmount || (activeOrder ? activeOrder.amount : v.orderAmount),
-          orderId: existing?.orderId || (activeOrder ? activeOrder.id : v.orderId),
-          activeOrder,
-          isAutonomous: true,
-        };
-
-        liveDrivers.set(v.id, payload);
-
-        this.io?.to('dashboards').emit('driver_location_update', payload);
-        this.io?.emit('driver_location_update', payload);
-      });
-    }, 1200);
+    // Autonomous demo fleet disabled — real field telemetry only
 
     // ── Cooperative V2V Proximity Engine & Same-Direction Fleet Radar (Every 3s) ──
     const v2vCooldowns = new Map<string, number>();
@@ -3221,14 +3074,16 @@ export class SocketManager {
           }
         }
 
-        // 1. Credit 30% to troubled driver immediately (directed to driver rooms)
-        this.emitToDriverAliases(data.troubledDriverId, 'cross_delivery_credited_30', {
+        // 1. Credit 30% to troubled driver immediately (directed to driver rooms + broadcast for alias/code match)
+        const credit30Payload = {
           orderId: data.orderId,
           amountCredited: data.troubledDriverSplit,
           relayDriverName: data.relayDriverName,
           troubledDriverId: data.troubledDriverId,
           message: `Cross-delivery accepted by ${data.relayDriverName}! ₹${data.troubledDriverSplit} (30% split) has been credited to your account.`,
-        });
+        };
+        this.emitToDriverAliases(data.troubledDriverId, 'cross_delivery_credited_30', credit30Payload);
+        this.io?.emit('cross_delivery_credited_30', credit30Payload);
 
         // 2. Assign mission to relay driver with 70% payout
         this.emitToDriverAliases(data.relayDriverId, 'cross_delivery_assigned_70', {

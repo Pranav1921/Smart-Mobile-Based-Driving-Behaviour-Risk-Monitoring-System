@@ -96,50 +96,7 @@ export class ReportController {
         // Fallback for lite/demo mode
       }
 
-      if (driversList.length === 0) {
-        // High fidelity demo seed
-        const sampleDrivers = [
-          { name: 'Pranav Kumar', region: 'Puttur Taluk', score: 98, trips: 48, km: 412.5 },
-          { name: 'Rajesh Hegde', region: 'Mangaluru Taluk', score: 95, trips: 52, km: 530.0 },
-          { name: 'Ananya Rao', region: 'Bengaluru Urban', score: 96, trips: 60, km: 610.2 },
-          { name: 'Suresh Gowda', region: 'Bantwal Taluk', score: 88, trips: 41, km: 380.4 },
-          { name: 'Vikram Nayak', region: 'Udupi Taluk', score: 91, trips: 39, km: 365.8 },
-          { name: 'Kavitha Shetty', region: 'Puttur Taluk', score: 97, trips: 45, km: 405.0 },
-          { name: 'Mohammed Farooq', region: 'Kadaba Taluk', score: 84, trips: 36, km: 320.0 },
-          { name: 'Deepak Acharya', region: 'Belthangady Taluk', score: 93, trips: 44, km: 395.2 },
-        ];
-
-        driversList = sampleDrivers.map((d, index) => {
-          const harsh = Math.max(0, Math.floor((100 - d.score) / 4));
-          const rapid = Math.max(0, Math.floor((100 - d.score) / 5));
-          const sharp = Math.max(0, Math.floor((100 - d.score) / 6));
-          const points = Math.round(d.score * 10 + d.trips * 15);
-          let category = 'Conservative (Safe)';
-          if (d.score < 75) category = 'Aggressive (High Risk)';
-          else if (d.score < 90) category = 'Balanced (Standard)';
-
-          return {
-            id: `drv-${index + 101}`,
-            employeeId: `DRV-0${index + 101}`,
-            name: d.name,
-            email: `${d.name.toLowerCase().replace(' ', '.')}@smartdrive.ai`,
-            phone: `+91 98450 ${10000 + index * 123}`,
-            region: d.region,
-            vehiclePlate: `KA-19-PT-${2020 + index}`,
-            month: `${month} ${year}`,
-            monthlySafetyScore: d.score,
-            monthlyPointsEarned: points,
-            totalTrips: d.trips,
-            totalDistanceKm: d.km,
-            harshBrakingEvents: harsh,
-            rapidAccelEvents: rapid,
-            sharpTurnEvents: sharp,
-            riskCategory: category,
-            estimatedEarnings: Math.round(d.trips * 120 + points * 0.5),
-            status: 'ACTIVE',
-          };
-        });
-      }
+      // No fallback sample drivers: return empty list when no real drivers exist
 
       if (regionId && regionId !== 'all') {
         driversList = driversList.filter((d) =>

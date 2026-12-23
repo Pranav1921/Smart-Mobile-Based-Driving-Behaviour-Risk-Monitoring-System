@@ -1,1 +1,75 @@
-[]
+[
+  {
+    "id": "ord_1797873001428",
+    "customerName": "VCET Campus Pharmacy",
+    "items": "Medical Emergency Kit & Cold-Chain Vaccines",
+    "amount": 350,
+    "status": "PENDING",
+    "deliveryFrom": "Puttur Government Hospital Depot",
+    "deliveryLocation": {
+      "latitude": 12.758,
+      "longitude": 75.199,
+      "address": "Nehru Nagar, Puttur, Karnataka"
+    },
+    "createdAt": "2026-12-23T00:10:00.000Z"
+  },
+  {
+    "id": "ord_1797873145125",
+    "customerName": "Campco Chocolate & Agro Store",
+    "items": "48x Organic Cocoa & Dairy Crates (Cold Box)",
+    "amount": 520,
+    "status": "PENDING",
+    "deliveryFrom": "Kemminje Agro-Industrial Hub",
+    "deliveryLocation": {
+      "latitude": 12.7642,
+      "longitude": 75.2065,
+      "address": "Darbe Main Road, Puttur, Karnataka"
+    },
+    "createdAt": "2026-12-23T00:12:00.000Z"
+  },
+  {
+    "id": "ord_1797873660808",
+    "customerName": "Dakshina Kannada Co-op Bank",
+    "items": "Sealed Priority Legal & Audit Documents",
+    "amount": 280,
+    "status": "PENDING",
+    "deliveryFrom": "Uppinangady Highway Terminal",
+    "deliveryLocation": {
+      "latitude": 12.7685,
+      "longitude": 75.2038,
+      "address": "Court Road, Puttur Taluk Complex"
+    },
+    "createdAt": "2026-12-23T00:15:00.000Z"
+  },
+  {
+    "id": "ord_1797877128926",
+    "customerName": "Vivekananda Robotics & IoT Lab",
+    "items": "ESP32 Telemetry Nodes & LiPo Sensor Modules",
+    "amount": 410,
+    "status": "PENDING",
+    "deliveryFrom": "Bolwar Electronics Express Hub",
+    "deliveryLocation": {
+      "latitude": 12.7749,
+      "longitude": 75.2023,
+      "address": "VCET Campus Main Gate, Tenkila, Puttur"
+    },
+    "createdAt": "2026-12-23T00:18:00.000Z"
+  },
+  {
+    "id": "ord_1797878201944",
+    "customerName": "KSRTC Central Cargo Counter",
+    "items": "Automotive Spare Parts & EV Battery Pack",
+    "amount": 640,
+    "status": "ASSIGNED",
+    "deliveryFrom": "Kabaka Industrial Freight Yard",
+    "deliveryLocation": {
+      "latitude": 12.7615,
+      "longitude": 75.211,
+      "address": "KSRTC Bus Stand Cargo Bay, Puttur"
+    },
+    "createdAt": "2026-12-23T00:21:00.000Z",
+    "assignedDriverId": "DRV-PUT-2026-611",
+    "assignedDriverName": "PRANAV",
+    "assignedAt": "2026-12-22T18:57:22.019Z"
+  }
+]

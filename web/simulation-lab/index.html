@@ -849,6 +849,9 @@
           </button>
           <button class="btn-sync" onclick="resetFleetPositions()" title="Spread positions across Puttur taluk">📍
             Spread</button>
+          <button id="btnRemoveAll" class="btn-sync"
+            style="background: rgba(239, 68, 68, 0.16); color: #fca5a5; border-color: rgba(239, 68, 68, 0.45);"
+            onclick="removeAllFleet()" title="Remove all simulated drivers from live map">🗑️ Remove All</button>
         </div>
       </div>
 
@@ -2518,9 +2521,120 @@
     }
 
     /* ─────────────────────────────────────────────────────────────────────────────
-       FLEET SPREAD COORDINATES
+       5-FLEET LIVE MOVEMENT, SPREAD & REMOVE ALL CONTROLS
        ───────────────────────────────────────────────────────────────────────────── */
+    let fleetInterval = null;
+    let fleetRunning = false;
+
+    const PRESET_COORDS = {
+      'DRV-SCOOT-01': { lat: 12.7780, lng: 75.2040, speed: 34 },
+      'DRV-CAB-04':   { lat: 12.8250, lng: 75.2150, speed: 52 },
+      'DRV-VAN-05':   { lat: 12.7200, lng: 75.2250, speed: 38 },
+      'DRV-BIKE-02':  { lat: 12.7680, lng: 75.2650, speed: 46 },
+      'DRV-AUTO-03':  { lat: 12.7550, lng: 75.1450, speed: 36 }
+    };
+
+    function emitFleetTick(stepMove) {
+      if (!socket || !socket.connected) return;
+      const targets = activeFleet.slice(0, 5);
+      targets.forEach((veh, idx) => {
+        if (stepMove) {
+          const dLat = veh.destLat ? (veh.destLat - veh.lat) : 0.0002;
+          const dLng = veh.destLng ? (veh.destLng - veh.lng) : 0.0002;
+          const dist = Math.hypot(dLat, dLng);
+          if (dist > 0.0005) {
+            veh.lat += (dLat / dist) * 0.00028;
+            veh.lng += (dLng / dist) * 0.00028;
+            veh.heading = Math.round((Math.atan2(dLng, dLat) * 180 / Math.PI + 360) % 360);
+          } else {
+            const preset = PRESET_COORDS[veh.id];
+            if (preset) {
+              veh.lat = preset.lat;
+              veh.lng = preset.lng;
+            }
+          }
+          veh.speed = Math.max(20, Math.min(72, (veh.speed || 35) + Math.floor(Math.random() * 7) - 3));
+          const lbl = document.getElementById('speed-label-' + veh.id);
+          if (lbl) lbl.textContent = veh.speed + ' km/h';
+        }
+
+        socket.emit('gps_update', {
+          driverId: veh.id,
+          driverName: veh.name,
+          vehiclePlate: veh.plate,
+          vehicleType: veh.role,
+          vehicleModel: veh.vehicle,
+          latitude: veh.lat,
+          longitude: veh.lng,
+          speed: veh.speed || 35,
+          heading: veh.heading || ((idx * 65) % 360),
+          safetyScore: veh.score || 98,
+          status: veh.status || 'safe',
+          destLat: veh.destLat,
+          destLng: veh.destLng,
+          deliveryFrom: veh.deliveryFrom,
+          deliveryTo: veh.deliveryTo,
+          orderItems: veh.orderItems,
+          orderAmount: veh.orderAmount,
+          orderId: veh.orderId,
+          isOnline: true,
+          timestamp: new Date().toISOString()
+        });
+      });
+    }
+
+    function toggleFleetMovement() {
+      const btn = document.getElementById('btnFleetRun');
+      const icon = document.getElementById('fleetRunIcon');
+      const text = document.getElementById('fleetRunText');
+
+      if (!fleetRunning) {
+        fleetRunning = true;
+        if (btn) btn.style.background = '#f59e0b';
+        if (icon) icon.textContent = '⏸️';
+        if (text) text.textContent = 'Stop 5 Fleet Live';
+        emitFleetTick(false);
+        fleetInterval = setInterval(() => emitFleetTick(true), 1500);
+        playTone(660, 'triangle', 0.12, 0.2);
+        showToast('Started all 5 fleet vehicles live!', '🚀');
+      } else {
+        fleetRunning = false;
+        if (fleetInterval) {
+          clearInterval(fleetInterval);
+          fleetInterval = null;
+        }
+        if (btn) btn.style.background = '#10b981';
+        if (icon) icon.textContent = '🚀';
+        if (text) text.textContent = 'Run All 5 Fleet Live';
+        playTone(360, 'sine', 0.1, 0.15);
+        showToast('Paused 5-fleet live movement', '⏸️');
+      }
+    }
+
+    function removeAllFleet() {
+      if (fleetRunning) {
+        toggleFleetMovement();
+      }
+      if (socket && socket.connected) {
+        activeFleet.forEach(veh => {
+          socket.emit('delete_driver', { driverId: veh.id });
+          socket.emit('admin_delete_driver', { driverId: veh.id, name: veh.name });
+        });
+      }
+      playTone(240, 'sawtooth', 0.15, 0.2);
+      showToast('Removed all simulated drivers from live map', '🗑️');
+    }
+
     function resetFleetPositions() {
+      activeFleet.forEach(veh => {
+        const preset = PRESET_COORDS[veh.id];
+        if (preset) {
+          veh.lat = preset.lat;
+          veh.lng = preset.lng;
+          veh.speed = preset.speed;
+        }
+      });
+      if (fleetRunning) emitFleetTick(false);
       if (socket && socket.connected) {
         socket.emit('admin_voice_broadcast', {
           message: 'Sector fleet units dispersed across Puttur Taluk corridor.',

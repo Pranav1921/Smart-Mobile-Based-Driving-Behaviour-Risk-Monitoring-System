@@ -64,9 +64,11 @@ export function DriverVerificationModal({ isOpen, onClose, onApproved }: Props) 
     setLoading(true);
     try {
       const data = await fetchPendingDrivers();
-      setPendingDrivers(data);
-      if (data.length > 0 && !selectedDriver) {
-        setSelectedDriver(data[0]);
+      if (Array.isArray(data)) {
+        setPendingDrivers(data);
+        if (data.length > 0 && !selectedDriver) {
+          setSelectedDriver(data[0]);
+        }
       }
     } catch (err) {
       console.error(err);

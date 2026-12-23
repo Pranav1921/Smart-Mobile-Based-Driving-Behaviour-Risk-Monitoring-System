@@ -104,7 +104,17 @@ export default function Orders() {
       const res = await fetch(`http://${host}/api/v1/orders`)
       if (res.ok) {
         const result = await res.json()
-        setOrders(result.data || [])
+        const normalized = (result.data || []).map((o: any) => ({
+          ...o,
+          items: Array.isArray(o.items)
+            ? o.items
+            : typeof o.items === 'string' && o.items.trim()
+            ? o.items.split(',').map((s: string) => s.trim()).filter(Boolean)
+            : ['Dispatch Package'],
+          driverName: o.driverName || o.assignedDriverName,
+          driverId: o.driverId || o.assignedDriverId,
+        }))
+        setOrders(normalized)
       }
     } catch (err) {
       console.error('Failed to fetch orders in dashboard:', err)

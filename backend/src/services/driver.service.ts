@@ -6,6 +6,13 @@ import { logger } from '../config/logger';
 import { emailService } from './email.service';
 import { prisma } from '../database/client';
 import { VehicleType } from '@prisma/client';
+import {
+  isDbConnectionError,
+  getMemoryPendingApplications,
+  getMemoryActiveDrivers,
+  approveMemoryApplication,
+  rejectMemoryApplication,
+} from '../utils/memory-requests';
 
 export class DriverService {
   async getDriverProfile(driverId: string) {
@@ -104,14 +111,22 @@ export class DriverService {
       }
     }
 
-    const drivers = await driverRepository.findMany({
-      skip,
-      take,
-      where,
-      orderBy: { createdAt: 'desc' },
-    });
-    const count = await driverRepository.count(where);
-    return { drivers, count };
+    try {
+      const drivers = await driverRepository.findMany({
+        skip,
+        take,
+        where,
+        orderBy: { createdAt: 'desc' },
+      });
+      const count = await driverRepository.count(where);
+      return { drivers, count };
+    } catch (err) {
+      if (isDbConnectionError(err)) {
+        logger.warn('[RESILIENT MODE] Serving active mock drivers from memory store.');
+        return getMemoryActiveDrivers(zone);
+      }
+      throw err;
+    }
   }
 
   async deleteDriver(driverId: string) {
@@ -252,10 +267,18 @@ export class DriverService {
       };
     }
 
-    return driverRepository.findMany({
-      where,
-      orderBy: { createdAt: 'desc' },
-    });
+    try {
+      return await driverRepository.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+      });
+    } catch (err) {
+      if (isDbConnectionError(err)) {
+        logger.warn('[RESILIENT MODE] Serving pending driver applications from memory store.');
+        return getMemoryPendingApplications(zone);
+      }
+      throw err;
+    }
   }
 
   async verifyDrivingLicense(dlNumber: string) {
@@ -322,6 +345,31 @@ export class DriverService {
   }
 
   async approveDriverApplication(driverId: string) {
+    if (driverId.startsWith('mem-')) {
+      const memRes = approveMemoryApplication(driverId);
+      if (!memRes) throw new NotFoundError('Driver application not found');
+      try {
+        const { socketManager } = await import('../sockets/socket.manager');
+        const driverName = `${memRes.driver.user.firstName} ${memRes.driver.user.lastName}`.trim();
+        socketManager.emitToDashboards('driver_application_approved', {
+          email: memRes.driver.user.email,
+          driverCode: memRes.driverCode,
+          tempPassword: memRes.tempPassword,
+          driverId: memRes.driver.id,
+          name: driverName,
+          status: 'ACTIVE',
+        });
+        socketManager.emitToDashboards('driver_request_updated', {
+          driverId: memRes.driver.id,
+          status: 'ACTIVE',
+          driverCode: memRes.driverCode,
+          email: memRes.driver.user.email,
+          name: driverName,
+        });
+      } catch (_) {}
+      return memRes;
+    }
+
     let driver: any = await driverRepository.findById(driverId);
     if (!driver) {
       driver = await driverRepository.findByUserId(driverId);
@@ -470,6 +518,30 @@ export class DriverService {
   }
 
   async rejectDriverApplication(driverId: string, reason?: string) {
+    if (driverId.startsWith('mem-')) {
+      const memRes = rejectMemoryApplication(driverId, reason);
+      if (!memRes) throw new NotFoundError('Driver application not found');
+      try {
+        const { socketManager } = await import('../sockets/socket.manager');
+        const driverName = `${memRes.driver.user.firstName} ${memRes.driver.user.lastName}`.trim();
+        socketManager.emitToDashboards('driver_application_rejected', {
+          driverId: memRes.driver.id,
+          email: memRes.driver.user.email,
+          name: driverName,
+          status: 'REJECTED',
+          reason: reason || 'Application rejected by Regional Command',
+        });
+        socketManager.emitToDashboards('driver_request_updated', {
+          driverId: memRes.driver.id,
+          status: 'REJECTED',
+          email: memRes.driver.user.email,
+          name: driverName,
+          reason: reason || 'Application rejected by Regional Command',
+        });
+      } catch (_) {}
+      return memRes;
+    }
+
     const driver = await driverRepository.findById(driverId);
     if (!driver) {
       throw new NotFoundError('Driver application not found');
