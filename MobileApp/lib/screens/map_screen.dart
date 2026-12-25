@@ -5,15 +5,12 @@ import 'package:provider/provider.dart';
 import 'package:mobile_app/core/theme/neon_theme.dart';
 import 'package:mobile_app/models/order_model.dart';
 import 'package:mobile_app/providers/trip_provider.dart';
-import 'package:mobile_app/services/chatbot_service.dart';
 import 'package:mobile_app/services/gps_service.dart';
 import 'package:mobile_app/services/map_navigation_service.dart';
-import 'package:mobile_app/screens/rules_rewards_screen.dart';
 import 'package:mobile_app/routes/app_routes.dart';
 import 'package:mobile_app/providers/auth_provider.dart';
 import 'package:mobile_app/widgets/realistic_vehicle_map_marker.dart';
 import 'package:mobile_app/widgets/roadside_breakdown_modal.dart';
-import 'package:url_launcher/url_launcher.dart' as url_launcher;
 
 class MapScreen extends StatefulWidget {
   const MapScreen({super.key});
@@ -27,7 +24,6 @@ class _MapScreenState extends State<MapScreen> {
   LatLng? _myExactLocation;
   bool _isLocating = false;
   bool _showTraffic = true;
-  bool _isMissionCardExpanded = false;
   List<LatLng> _osrmRoutePoints = [];
   String? _lastRouteKey;
 
@@ -104,6 +100,7 @@ class _MapScreenState extends State<MapScreen> {
     setState(() => _isLocating = true);
     try {
       final pos = await GpsService.getCurrentLocation();
+      if (!mounted) return;
       if (pos != null) {
         final loc = LatLng(pos.latitude, pos.longitude);
         final trip = Provider.of<TripProvider>(context, listen: false);
@@ -204,7 +201,7 @@ class _MapScreenState extends State<MapScreen> {
                     Polyline(
                       points: navRoute,
                       strokeWidth: 8.0,
-                      color: const Color(0xFF047857).withOpacity(0.7),
+                      color: const Color(0xFF047857).withValues(alpha: 0.7),
                     ),
                     Polyline(
                       points: navRoute,
@@ -220,7 +217,7 @@ class _MapScreenState extends State<MapScreen> {
                     point: activePos,
                     radius: 35,
                     useRadiusInMeter: true,
-                    color: const Color(0xFF10B981).withOpacity(0.20),
+                    color: const Color(0xFF10B981).withValues(alpha: 0.20),
                     borderColor: const Color(0xFF10B981),
                     borderStrokeWidth: 1.5,
                   ),
@@ -229,10 +226,10 @@ class _MapScreenState extends State<MapScreen> {
                     radius: 500,
                     useRadiusInMeter: true,
                     color: z.type == 'school'
-                        ? Colors.green.withOpacity(0.15)
+                        ? Colors.green.withValues(alpha: 0.15)
                         : (z.type == 'traffic'
-                            ? Colors.red.withOpacity(0.15)
-                            : Colors.orange.withOpacity(0.15)),
+                            ? Colors.red.withValues(alpha: 0.15)
+                            : Colors.orange.withValues(alpha: 0.15)),
                     borderColor: z.type == 'school'
                         ? Colors.green
                         : (z.type == 'traffic' ? Colors.red : Colors.orange),
@@ -244,15 +241,15 @@ class _MapScreenState extends State<MapScreen> {
                       point: LatLng(pot.lat, pot.lng),
                       radius: 120,
                       useRadiusInMeter: true,
-                      color: Colors.red.withOpacity(0.20 * pot.intensity),
-                      borderColor: Colors.redAccent.withOpacity(0.4),
+                      color: Colors.red.withValues(alpha: 0.20 * pot.intensity),
+                      borderColor: Colors.redAccent.withValues(alpha: 0.4),
                       borderStrokeWidth: 1,
                     ),
                     CircleMarker(
                       point: LatLng(pot.lat, pot.lng),
                       radius: 45,
                       useRadiusInMeter: true,
-                      color: Colors.orange.withOpacity(0.45 * pot.intensity),
+                      color: Colors.orange.withValues(alpha: 0.45 * pot.intensity),
                       borderColor: Colors.orangeAccent,
                       borderStrokeWidth: 1.5,
                     ),
@@ -330,7 +327,7 @@ class _MapScreenState extends State<MapScreen> {
                                 border: Border.all(color: Colors.white, width: 1.2),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Colors.black.withOpacity(0.35),
+                                    color: Colors.black.withValues(alpha: 0.35),
                                     blurRadius: 6,
                                     offset: const Offset(0, 2),
                                   ),
@@ -364,7 +361,7 @@ class _MapScreenState extends State<MapScreen> {
                                   width: 44,
                                   height: 44,
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFE11D48).withOpacity(0.25),
+                                    color: const Color(0xFFE11D48).withValues(alpha: 0.25),
                                     shape: BoxShape.circle,
                                   ),
                                 ),
@@ -377,7 +374,7 @@ class _MapScreenState extends State<MapScreen> {
                                     border: Border.all(color: Colors.white, width: 2.5),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: const Color(0xFFF43F5E).withOpacity(0.5),
+                                        color: const Color(0xFFF43F5E).withValues(alpha: 0.5),
                                         blurRadius: 10,
                                         offset: const Offset(0, 3),
                                       ),
@@ -441,7 +438,7 @@ class _MapScreenState extends State<MapScreen> {
                           border: Border.all(color: Colors.white, width: 2),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.2),
+                              color: Colors.black.withValues(alpha: 0.2),
                               blurRadius: 4,
                               offset: const Offset(0, 2),
                             ),
@@ -469,10 +466,10 @@ class _MapScreenState extends State<MapScreen> {
                             : (isConfirmed ? Icons.report_problem_rounded : Icons.sensors_rounded);
                     final String typeName = isHump ? "SPEED HUMP" : (isDamage ? "ROAD DAMAGE" : "POTHOLE");
                     final String hazardLabel = isConfirmed
-                        ? "CONFIRMED " + typeName + " (" + pot.detectionCount.toString() + " Hits)"
+                        ? "CONFIRMED $typeName (${pot.detectionCount} Hits)"
                         : isVerified
-                            ? "VERIFIED " + typeName + " (" + pot.detectionCount.toString() + " Hits)"
-                            : typeName + " (1 Hit)";
+                            ? "VERIFIED $typeName (${pot.detectionCount} Hits)"
+                            : "$typeName (1 Hit)";
                     return Marker(
                       point: LatLng(pot.lat, pot.lng),
                       width: 56,
@@ -486,7 +483,7 @@ class _MapScreenState extends State<MapScreen> {
                               width: 44,
                               height: 44,
                               decoration: BoxDecoration(
-                                color: hazardColor.withOpacity(0.25),
+                                color: hazardColor.withValues(alpha: 0.25),
                                 shape: BoxShape.circle,
                               ),
                             ),
@@ -499,7 +496,7 @@ class _MapScreenState extends State<MapScreen> {
                                 border: Border.all(color: Colors.white, width: 2),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: hazardColor.withOpacity(0.5),
+                                    color: hazardColor.withValues(alpha: 0.5),
                                     blurRadius: 8,
                                     offset: const Offset(0, 2),
                                   ),
@@ -531,7 +528,7 @@ class _MapScreenState extends State<MapScreen> {
                           border: Border.all(color: Colors.white, width: 2),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.25),
+                              color: Colors.black.withValues(alpha: 0.25),
                               blurRadius: 4,
                               offset: const Offset(0, 2),
                             ),
@@ -554,7 +551,7 @@ class _MapScreenState extends State<MapScreen> {
                           border: Border.all(color: Colors.white, width: 2),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.25),
+                              color: Colors.black.withValues(alpha: 0.25),
                               blurRadius: 4,
                               offset: const Offset(0, 2),
                             ),
@@ -577,7 +574,7 @@ class _MapScreenState extends State<MapScreen> {
                           border: Border.all(color: Colors.white, width: 2),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.25),
+                              color: Colors.black.withValues(alpha: 0.25),
                               blurRadius: 4,
                               offset: const Offset(0, 2),
                             ),
@@ -695,12 +692,12 @@ class _MapScreenState extends State<MapScreen> {
                   height: 44,
                   width: 44,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF0F172A).withOpacity(0.92),
+                    color: const Color(0xFF0F172A).withValues(alpha: 0.92),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: Colors.white24, width: 1.2),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.25),
+                        color: Colors.black.withValues(alpha: 0.25),
                         blurRadius: 8,
                         offset: const Offset(0, 2),
                       ),
@@ -723,23 +720,23 @@ class _MapScreenState extends State<MapScreen> {
                 ? Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF0F172A).withOpacity(0.96),
+                      color: const Color(0xFF0F172A).withValues(alpha: 0.96),
                       borderRadius: BorderRadius.circular(18),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.25),
+                          color: Colors.black.withValues(alpha: 0.25),
                           blurRadius: 20,
                           offset: const Offset(0, 4),
                         ),
                       ],
-                      border: Border.all(color: const Color(0xFF10B981).withOpacity(0.4), width: 1.5),
+                      border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.4), width: 1.5),
                     ),
                     child: Row(
                       children: [
                         Container(
                           padding: const EdgeInsets.all(7),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF10B981).withOpacity(0.15),
+                            color: const Color(0xFF10B981).withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: const Icon(Icons.turn_right_rounded, color: Color(0xFF10B981), size: 20),
@@ -795,7 +792,7 @@ class _MapScreenState extends State<MapScreen> {
                               borderRadius: BorderRadius.circular(10),
                               boxShadow: [
                                 BoxShadow(
-                                  color: const Color(0xFF4285F4).withOpacity(0.4),
+                                  color: const Color(0xFF4285F4).withValues(alpha: 0.4),
                                   blurRadius: 6,
                                   offset: const Offset(0, 2),
                                 ),
@@ -823,11 +820,11 @@ class _MapScreenState extends State<MapScreen> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                           decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.95),
+                            color: Colors.white.withValues(alpha: 0.95),
                             borderRadius: BorderRadius.circular(16),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withOpacity(0.08),
+                                color: Colors.black.withValues(alpha: 0.08),
                                 blurRadius: 15,
                                 offset: const Offset(0, 4),
                               ),
@@ -882,12 +879,12 @@ class _MapScreenState extends State<MapScreen> {
                             borderRadius: BorderRadius.circular(16),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withOpacity(0.12),
+                                color: Colors.black.withValues(alpha: 0.12),
                                 blurRadius: 10,
                                 offset: const Offset(0, 3),
                               ),
                             ],
-                            border: Border.all(color: const Color(0xFF4285F4).withOpacity(0.5), width: 1.5),
+                            border: Border.all(color: const Color(0xFF4285F4).withValues(alpha: 0.5), width: 1.5),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -936,12 +933,12 @@ class _MapScreenState extends State<MapScreen> {
                             borderRadius: BorderRadius.circular(16),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withOpacity(0.12),
+                                color: Colors.black.withValues(alpha: 0.12),
                                 blurRadius: 10,
                                 offset: const Offset(0, 3),
                               ),
                             ],
-                            border: Border.all(color: const Color(0xFF10B981).withOpacity(0.5), width: 1.5),
+                            border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.5), width: 1.5),
                           ),
                           child: Center(
                             child: Column(
@@ -1031,7 +1028,7 @@ class _MapScreenState extends State<MapScreen> {
                 color: Colors.transparent,
                 shape: const CircleBorder(),
                 elevation: 6,
-                shadowColor: const Color(0xFF4285F4).withOpacity(0.4),
+                shadowColor: const Color(0xFF4285F4).withValues(alpha: 0.4),
                 child: InkWell(
                   onTap: () {
                     final targetOrder = activeOrder ?? (trip.availableOrders.isNotEmpty ? trip.availableOrders.first : null);
@@ -1081,7 +1078,7 @@ class _MapScreenState extends State<MapScreen> {
                 color: Colors.transparent,
                 shape: const CircleBorder(),
                 elevation: 6,
-                shadowColor: const Color(0xFF10B981).withOpacity(0.4),
+                shadowColor: const Color(0xFF10B981).withValues(alpha: 0.4),
                 child: InkWell(
                   onTap: _isLocating ? null : () => _locateMe(showToast: true),
                   customBorder: const CircleBorder(),
@@ -1133,7 +1130,7 @@ class _MapScreenState extends State<MapScreen> {
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.redAccent.withOpacity(0.45),
+                      color: Colors.redAccent.withValues(alpha: 0.45),
                       blurRadius: 16,
                       offset: const Offset(0, 6),
                     ),
@@ -1164,12 +1161,12 @@ class _MapScreenState extends State<MapScreen> {
               child: Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0F172A).withOpacity(0.96),
+                  color: const Color(0xFF0F172A).withValues(alpha: 0.96),
                   borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: const Color(0xFF10B981).withOpacity(0.4), width: 1.5),
+                  border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.4), width: 1.5),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.4),
+                      color: Colors.black.withValues(alpha: 0.4),
                       blurRadius: 24,
                       offset: const Offset(0, 6),
                     ),
@@ -1184,7 +1181,7 @@ class _MapScreenState extends State<MapScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF10B981).withOpacity(0.2),
+                            color: const Color(0xFF10B981).withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
@@ -1205,7 +1202,7 @@ class _MapScreenState extends State<MapScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.06),
+                        color: Colors.white.withValues(alpha: 0.06),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(color: Colors.white12),
                       ),
@@ -1216,7 +1213,7 @@ class _MapScreenState extends State<MapScreen> {
                             height: 38,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: const Color(0xFF10B981).withOpacity(0.2),
+                              color: const Color(0xFF10B981).withValues(alpha: 0.2),
                               border: Border.all(color: const Color(0xFF10B981), width: 1.5),
                             ),
                             child: const Center(
@@ -1267,7 +1264,7 @@ class _MapScreenState extends State<MapScreen> {
                                 borderRadius: BorderRadius.circular(10),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: const Color(0xFF10B981).withOpacity(0.4),
+                                    color: const Color(0xFF10B981).withValues(alpha: 0.4),
                                     blurRadius: 8,
                                     offset: const Offset(0, 2),
                                   ),
@@ -1342,7 +1339,7 @@ class _MapScreenState extends State<MapScreen> {
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: const Color(0xFFEF4444),
                                 side: const BorderSide(color: Color(0xFFDC2626), width: 1.5),
-                                backgroundColor: const Color(0xFFDC2626).withOpacity(0.12),
+                                backgroundColor: const Color(0xFFDC2626).withValues(alpha: 0.12),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                               ),
                               onPressed: () => RoadsideBreakdownModal.show(context),
@@ -1362,7 +1359,7 @@ class _MapScreenState extends State<MapScreen> {
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: const Color(0xFFF59E0B),
                                 side: const BorderSide(color: Color(0xFFD97706), width: 1.5),
-                                backgroundColor: const Color(0xFFF59E0B).withOpacity(0.12),
+                                backgroundColor: const Color(0xFFF59E0B).withValues(alpha: 0.12),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                               ),
                               onPressed: () {
@@ -1502,7 +1499,7 @@ class _MapScreenState extends State<MapScreen> {
                   border: Border.all(color: const Color(0xFFEF4444), width: 2),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFFEF4444).withOpacity(0.4),
+                      color: const Color(0xFFEF4444).withValues(alpha: 0.4),
                       blurRadius: 24,
                       offset: const Offset(0, 8),
                     ),
@@ -1538,9 +1535,9 @@ class _MapScreenState extends State<MapScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFEF4444).withOpacity(0.2),
+                              color: const Color(0xFFEF4444).withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: const Color(0xFFEF4444).withOpacity(0.4)),
+                              border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.4)),
                             ),
                             child: Text(
                               "SOS in ${trip.sosCountdown}s",

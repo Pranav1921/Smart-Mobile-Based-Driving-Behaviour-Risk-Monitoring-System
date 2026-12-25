@@ -61,7 +61,7 @@ class _LiveVehicleCruiserState extends State<LiveVehicleCruiser> with SingleTick
           borderRadius: BorderRadius.circular(22),
           boxShadow: [
             BoxShadow(
-              color: NeonColors.primaryGreen.withOpacity(0.3),
+              color: NeonColors.primaryGreen.withValues(alpha: 0.3),
               blurRadius: 18,
               offset: const Offset(0, 6),
             ),
@@ -79,7 +79,7 @@ class _LiveVehicleCruiserState extends State<LiveVehicleCruiser> with SingleTick
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.2),
+                      color: Colors.white.withValues(alpha: 0.2),
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(Icons.power_settings_new_rounded, color: Colors.white, size: 20),
@@ -105,7 +105,7 @@ class _LiveVehicleCruiserState extends State<LiveVehicleCruiser> with SingleTick
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 11,
                             fontWeight: FontWeight.w500,
-                            color: Colors.white.withOpacity(0.85),
+                            color: Colors.white.withValues(alpha: 0.85),
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -150,10 +150,10 @@ class _LiveVehicleCruiserState extends State<LiveVehicleCruiser> with SingleTick
       decoration: BoxDecoration(
         color: const Color(0xFF0D1117),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: NeonColors.primaryGreen.withOpacity(0.4), width: 1.2),
+        border: Border.all(color: NeonColors.primaryGreen.withValues(alpha: 0.4), width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: NeonColors.primaryGreen.withOpacity(0.12),
+            color: NeonColors.primaryGreen.withValues(alpha: 0.12),
             blurRadius: 20,
             offset: const Offset(0, 6),
           ),
@@ -213,12 +213,12 @@ class _LiveVehicleCruiserState extends State<LiveVehicleCruiser> with SingleTick
                                   ),
                                   borderRadius: BorderRadius.circular(10),
                                   border: Border.all(
-                                    color: NeonColors.primaryGreen.withOpacity(0.8),
+                                    color: NeonColors.primaryGreen.withValues(alpha: 0.8),
                                     width: 1.5,
                                   ),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: NeonColors.primaryGreen.withOpacity(0.3),
+                                      color: NeonColors.primaryGreen.withValues(alpha: 0.3),
                                       blurRadius: 10,
                                       offset: const Offset(0, 2),
                                     ),
@@ -234,9 +234,9 @@ class _LiveVehicleCruiserState extends State<LiveVehicleCruiser> with SingleTick
                                         width: 22,
                                         height: 14,
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFF38BDF8).withOpacity(0.3),
+                                          color: const Color(0xFF38BDF8).withValues(alpha: 0.3),
                                           borderRadius: BorderRadius.circular(4),
-                                          border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.6)),
+                                          border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.6)),
                                         ),
                                       ),
                                     ),
@@ -285,9 +285,9 @@ class _LiveVehicleCruiserState extends State<LiveVehicleCruiser> with SingleTick
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF0F172A).withOpacity(0.85),
+                        color: const Color(0xFF0F172A).withValues(alpha: 0.85),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: NeonColors.primaryGreen.withOpacity(0.3)),
+                        border: Border.all(color: NeonColors.primaryGreen.withValues(alpha: 0.3)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -325,7 +325,7 @@ class _LiveVehicleCruiserState extends State<LiveVehicleCruiser> with SingleTick
             decoration: BoxDecoration(
               color: const Color(0xFF161B22),
               borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
-              border: Border(top: BorderSide(color: Colors.white.withOpacity(0.06))),
+              border: Border(top: BorderSide(color: Colors.white.withValues(alpha: 0.06))),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -370,9 +370,9 @@ class _LiveVehicleCruiserState extends State<LiveVehicleCruiser> with SingleTick
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEF4444).withOpacity(0.15),
+                      color: const Color(0xFFEF4444).withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFEF4444).withOpacity(0.4)),
+                      border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.4)),
                     ),
                     child: Text(
                       "END SHIFT",
@@ -405,7 +405,7 @@ class _LiveRoadPainter extends CustomPainter {
 
     // Grid lines (horizontal moving towards left to simulate forward speed)
     final linePaint = Paint()
-      ..color = NeonColors.primaryGreen.withOpacity(0.15)
+      ..color = NeonColors.primaryGreen.withValues(alpha: 0.15)
       ..strokeWidth = 1.0;
 
     // Top & Bottom Road Borders
@@ -414,7 +414,7 @@ class _LiveRoadPainter extends CustomPainter {
 
     // Moving Center Lane Dashes
     final dashPaint = Paint()
-      ..color = const Color(0xFFFDE047).withOpacity(0.5)
+      ..color = const Color(0xFFFDE047).withValues(alpha: 0.5)
       ..strokeWidth = 2.5;
 
     const dashWidth = 24.0;
@@ -444,8 +444,8 @@ class _CruiserHeadlightPainter extends CustomPainter {
         begin: Alignment.centerLeft,
         end: Alignment.centerRight,
         colors: [
-          const Color(0xFFFDE047).withOpacity(0.35),
-          const Color(0xFFFDE047).withOpacity(0.0),
+          const Color(0xFFFDE047).withValues(alpha: 0.35),
+          const Color(0xFFFDE047).withValues(alpha: 0.0),
         ],
       ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
 

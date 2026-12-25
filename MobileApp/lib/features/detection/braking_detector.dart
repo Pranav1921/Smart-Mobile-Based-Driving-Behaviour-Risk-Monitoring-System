@@ -1,1 +1,1 @@
-/// Detector for identifying hard braking events.
+// Detector for identifying hard braking events.

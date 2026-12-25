@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:camera/camera.dart';
 import 'package:record/record.dart';
 import 'package:path_provider/path_provider.dart';
@@ -18,14 +19,14 @@ class MediaService {
     try {
       final permStatus = await Permission.camera.request();
       if (!permStatus.isGranted && !permStatus.isLimited) {
-        print("[MediaService] ⚠️ Camera permission not granted ($permStatus)");
+        debugPrint("[MediaService] ⚠️ Camera permission not granted ($permStatus)");
       }
     } catch (_) {}
 
     try {
       final cameras = await availableCameras();
       if (cameras.isEmpty) {
-        print("[MediaService] ⚠️ No cameras found on device.");
+        debugPrint("[MediaService] ⚠️ No cameras found on device.");
         return;
       }
 
@@ -41,9 +42,9 @@ class MediaService {
               );
 
       await _cameraController!.initialize();
-      print("[MediaService] ✅ Camera initialized on ${selectedCamera.lensDirection}");
+      debugPrint("[MediaService] ✅ Camera initialized on ${selectedCamera.lensDirection}");
     } catch (e) {
-      print("[MediaService] Camera init error: $e");
+      debugPrint("[MediaService] Camera init error: $e");
       // Fallback try with first camera if front failed
       try {
         final cameras = await availableCameras();
@@ -54,10 +55,10 @@ class MediaService {
             enableAudio: false,
                       );
           await _cameraController!.initialize();
-          print("[MediaService] ✅ Fallback camera initialized");
+          debugPrint("[MediaService] ✅ Fallback camera initialized");
         }
       } catch (err2) {
-        print("[MediaService] Fallback camera init error: $err2");
+        debugPrint("[MediaService] Fallback camera init error: $err2");
       }
     }
   }
@@ -81,9 +82,9 @@ class MediaService {
       }
 
       _isRecording = true;
-      print("[MediaService] Recording started: $videoPath");
+      debugPrint("[MediaService] Recording started: $videoPath");
     } catch (e) {
-      print("[MediaService] Start recording error: $e");
+      debugPrint("[MediaService] Start recording error: $e");
     }
   }
 
@@ -102,9 +103,9 @@ class MediaService {
       audioPath = await _audioRecorder.stop();
 
       _isRecording = false;
-      print("[MediaService] Recording stopped. Video: $videoPath, Audio: $audioPath");
+      debugPrint("[MediaService] Recording stopped. Video: $videoPath, Audio: $audioPath");
     } catch (e) {
-      print("[MediaService] Stop recording error: $e");
+      debugPrint("[MediaService] Stop recording error: $e");
     } finally {
       // Release camera hardware immediately after recording finishes
       await releaseCamera();
@@ -130,7 +131,7 @@ class MediaService {
 
       return bytes;
     } catch (e) {
-      print("[MediaService] Frame capture error: $e");
+      debugPrint("[MediaService] Frame capture error: $e");
       return null;
     }
   }
@@ -142,9 +143,9 @@ class MediaService {
         final controller = _cameraController;
         _cameraController = null;
         await controller?.dispose();
-        print("[MediaService] 📷 Camera hardware completely released and powered OFF.");
+        debugPrint("[MediaService] 📷 Camera hardware completely released and powered OFF.");
       } catch (e) {
-        print("[MediaService] Camera release error: $e");
+        debugPrint("[MediaService] Camera release error: $e");
       }
     }
   }

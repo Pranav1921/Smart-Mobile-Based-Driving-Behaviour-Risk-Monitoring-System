@@ -58,7 +58,7 @@ class _AppGuideTourState extends State<AppGuideTour> {
           // Dark Overlay with Hole
           ColorFiltered(
             colorFilter: ColorFilter.mode(
-              Colors.black.withOpacity(0.85),
+              Colors.black.withValues(alpha: 0.85),
               BlendMode.srcOut,
             ),
             child: Stack(
@@ -99,10 +99,10 @@ class _AppGuideTourState extends State<AppGuideTour> {
                   decoration: BoxDecoration(
                     color: AppColors.surface,
                     borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: AppColors.primary.withOpacity(0.2)),
+                    border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.5),
+                        color: Colors.black.withValues(alpha: 0.5),
                         blurRadius: 20,
                         offset: const Offset(0, 10),
                       )
@@ -117,7 +117,7 @@ class _AppGuideTourState extends State<AppGuideTour> {
                           Text(
                             "STEP ${_step + 1} OF ${_steps.length}",
                             style: TextStyle(
-                              color: AppColors.primary.withOpacity(0.6),
+                              color: AppColors.primary.withValues(alpha: 0.6),
                               fontSize: 10,
                               fontWeight: FontWeight.w900,
                               letterSpacing: 2,
@@ -146,7 +146,7 @@ class _AppGuideTourState extends State<AppGuideTour> {
                       Text(
                         current['desc'],
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 13, height: 1.5),
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 13, height: 1.5),
                       ),
                       const SizedBox(height: 32),
                       Row(

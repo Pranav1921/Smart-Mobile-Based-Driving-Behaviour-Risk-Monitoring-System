@@ -57,7 +57,7 @@ class _GaugePainter extends CustomPainter {
 
     // Background track
     final trackPaint = Paint()
-      ..color = Colors.black.withOpacity(0.05)
+      ..color = Colors.black.withValues(alpha: 0.05)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 14
       ..strokeCap = StrokeCap.round;
@@ -75,7 +75,7 @@ class _GaugePainter extends CustomPainter {
     canvas.drawArc(Rect.fromCircle(center: center, radius: radius), pi * 0.75, pi * 1.5 * progress, false, activePaint);
 
     // Decorative dots/ticks
-    final dotPaint = Paint()..color = Colors.black.withOpacity(0.2);
+    final dotPaint = Paint()..color = Colors.black.withValues(alpha: 0.2);
     for (var i = 0; i <= 8; i++) {
       double angle = pi * 0.75 + (pi * 1.5 * (i / 8));
       Offset pos = Offset(center.dx + cos(angle) * (radius - 20), center.dy + sin(angle) * (radius - 20));

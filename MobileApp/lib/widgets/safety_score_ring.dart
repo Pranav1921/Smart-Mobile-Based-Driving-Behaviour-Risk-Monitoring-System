@@ -1,6 +1,5 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
-import '../core/constants/app_colors.dart';
 
 class SafetyScoreRing extends StatefulWidget {
   final double score;
@@ -71,7 +70,7 @@ class _SafetyScoreRingState extends State<SafetyScoreRing> with SingleTickerProv
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    const Color(0xFF284A3B).withOpacity(0.08),
+                    const Color(0xFF284A3B).withValues(alpha: 0.08),
                     Colors.transparent,
                   ],
                 ),
@@ -146,7 +145,7 @@ class _ScoreRingPainter extends CustomPainter {
 
     // 2. Outer Track Border Highlights (Bevel effect)
     final outerHighlightPaint = Paint()
-      ..color = Colors.white.withOpacity(0.6)
+      ..color = Colors.white.withValues(alpha: 0.6)
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 2.0;

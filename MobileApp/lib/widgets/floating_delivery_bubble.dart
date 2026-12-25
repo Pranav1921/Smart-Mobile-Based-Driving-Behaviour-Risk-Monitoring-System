@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart' as url_launcher;
 import '../models/order_model.dart';
-import '../core/theme/hardware_theme.dart';
 import '../core/theme/framer_motion.dart';
 import '../services/haptic_service.dart';
 
@@ -52,7 +51,7 @@ class _FloatingDeliveryBubbleState extends State<FloatingDeliveryBubble> {
             curve: Curves.easeOutCubic,
             width: _isExpanded ? 310 : 150,
             decoration: BoxDecoration(
-              color: const Color(0xFF0F172A).withOpacity(0.95),
+              color: const Color(0xFF0F172A).withValues(alpha: 0.95),
               borderRadius: BorderRadius.circular(_isExpanded ? 20 : 30),
               border: Border.all(
                 color: const Color(0xFF38BDF8),
@@ -60,7 +59,7 @@ class _FloatingDeliveryBubbleState extends State<FloatingDeliveryBubble> {
               ),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF38BDF8).withOpacity(0.3),
+                  color: const Color(0xFF38BDF8).withValues(alpha: 0.3),
                   blurRadius: 16,
                   spreadRadius: 2,
                   offset: const Offset(0, 4),
@@ -147,7 +146,7 @@ class _FloatingDeliveryBubbleState extends State<FloatingDeliveryBubble> {
                   Container(
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF0284C7).withOpacity(0.25),
+                      color: const Color(0xFF0284C7).withValues(alpha: 0.25),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: const Color(0xFF38BDF8)),
                     ),
@@ -196,7 +195,7 @@ class _FloatingDeliveryBubbleState extends State<FloatingDeliveryBubble> {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.06),
+              color: Colors.white.withValues(alpha: 0.06),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Row(
@@ -229,9 +228,9 @@ class _FloatingDeliveryBubbleState extends State<FloatingDeliveryBubble> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF38BDF8).withOpacity(0.15),
+                    color: const Color(0xFF38BDF8).withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.5)),
+                    border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.5)),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart' as url_launcher;
 
 import '../core/theme/hardware_theme.dart';
 import '../models/order_model.dart';
@@ -11,7 +10,6 @@ import '../routes/app_routes.dart';
 import '../services/haptic_service.dart';
 import '../services/map_navigation_service.dart';
 import '../services/sound_effect_service.dart';
-import '../widgets/mechanical_mission_slider.dart';
 import '../widgets/mechanical_lever_switch.dart';
 import '../widgets/roadside_breakdown_modal.dart';
 
@@ -25,7 +23,6 @@ class OrdersScreen extends StatefulWidget {
 
 class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  bool _isLoadingOrders = false;
   bool _autoDispatch = true;
 
   @override
@@ -47,11 +44,9 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
   }
 
   void _refreshOrders(TripProvider trip) async {
-    setState(() => _isLoadingOrders = true);
     HapticService.lightImpact();
     SoundEffectService.playRelayLatch();
     await trip.loadBackendOrders();
-    if (mounted) setState(() => _isLoadingOrders = false);
   }
 
   void _confirmCancelMissionDialog(BuildContext context, TripProvider trip, DeliveryOrder active) {
@@ -104,7 +99,6 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
   @override
   Widget build(BuildContext context) {
     final trip = Provider.of<TripProvider>(context);
-    final auth = Provider.of<AuthProvider>(context);
     final active = trip.activeOrder;
     final available = trip.availableOrders;
 
@@ -153,7 +147,7 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
                 borderRadius: BorderRadius.circular(8),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.04),
+                    color: Colors.black.withValues(alpha: 0.04),
                     blurRadius: 4,
                     offset: const Offset(0, 1),
                   ),
@@ -236,7 +230,7 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
                   onPressed: () async {
                     HapticService.heavyImpact();
                     final ord = await trip.generateMockOrder();
-                    if (context.mounted) {
+                    if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text("Simulated mission generated: ${ord.id}"),
@@ -280,7 +274,7 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
         border: Border.all(color: HardwarePalette.matrixBorderLight, width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
+            color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),
@@ -433,10 +427,10 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
           decoration: BoxDecoration(
             color: HardwarePalette.milledSurface,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: HardwarePalette.signalEmerald.withOpacity(0.5), width: 1.5),
+            border: Border.all(color: HardwarePalette.signalEmerald.withValues(alpha: 0.5), width: 1.5),
             boxShadow: [
               BoxShadow(
-                color: HardwarePalette.signalEmerald.withOpacity(0.08),
+                color: HardwarePalette.signalEmerald.withValues(alpha: 0.08),
                 blurRadius: 12,
                 offset: const Offset(0, 4),
               ),
@@ -482,7 +476,7 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
                       height: 38,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: HardwarePalette.signalEmerald.withOpacity(0.15),
+                        color: HardwarePalette.signalEmerald.withValues(alpha: 0.15),
                         border: Border.all(color: HardwarePalette.signalEmerald, width: 1.5),
                       ),
                       child: Center(
@@ -523,7 +517,7 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
                     GestureDetector(
                       onTap: () async {
                         final dialed = await active.callDriver();
-                        if (!dialed && context.mounted) {
+                        if (!dialed && mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text("Calling driver at ${active.driverPhone}..."),
@@ -789,7 +783,7 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
                     HapticService.heavyImpact();
                     SoundEffectService.playRelayLatch(isEngage: true);
                     final completedTrip = await trip.completeActiveOrder();
-                    if (context.mounted) {
+                    if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Row(
@@ -994,9 +988,9 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
-              color: const Color(0xFF10B981).withOpacity(0.08),
+              color: const Color(0xFF10B981).withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFF10B981).withOpacity(0.2)),
+              border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.2)),
             ),
             child: Row(
               children: [
@@ -1102,7 +1096,7 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                     margin: const EdgeInsets.only(right: 6),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFF5722).withOpacity(0.12),
+                      color: const Color(0xFFFF5722).withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
@@ -1116,7 +1110,7 @@ class _OrdersScreenState extends State<OrdersScreen> with SingleTickerProviderSt
                       color: (score >= 85
                               ? HardwarePalette.signalEmerald
                               : (score >= 60 ? const Color(0xFFEAB308) : const Color(0xFFEF4444)))
-                          .withOpacity(0.12),
+                          .withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(

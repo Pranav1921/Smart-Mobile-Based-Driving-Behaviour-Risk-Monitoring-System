@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -147,7 +147,7 @@ class Esp32Service {
     try {
       FlutterBluePlus.setLogLevel(LogLevel.none, color: false);
       if (await FlutterBluePlus.isSupported == false) {
-        print('[ESP32-BLE] ⚠️ Bluetooth is not supported on this device.');
+        debugPrint('[ESP32-BLE] ⚠️ Bluetooth is not supported on this device.');
         return;
       }
 
@@ -176,7 +176,7 @@ class Esp32Service {
         androidUsesFineLocation: true,
       );
     } catch (e) {
-      print('[ESP32-BLE] ⚠️ Scan error: $e');
+      debugPrint('[ESP32-BLE] ⚠️ Scan error: $e');
     }
   }
 
@@ -228,7 +228,7 @@ class Esp32Service {
     try {
       FlutterBluePlus.setLogLevel(LogLevel.none, color: false);
       await stopBleScan();
-      print('[ESP32-BLE] 🔗 Connecting to ${device.remoteId} (${device.platformName})...');
+      debugPrint('[ESP32-BLE] 🔗 Connecting to ${device.remoteId} (${device.platformName})...');
       await device.connect(timeout: const Duration(seconds: 12), autoConnect: false);
       _connectedBleDevice = device;
 
@@ -236,7 +236,7 @@ class Esp32Service {
       await _connectionStateSub?.cancel();
       _connectionStateSub = device.connectionState.listen((state) {
         if (state == BluetoothConnectionState.disconnected) {
-          print('[ESP32-BLE] 🔌 Disconnected from ${device.platformName}');
+          debugPrint('[ESP32-BLE] 🔌 Disconnected from ${device.platformName}');
           _connectedBleDevice = null;
           _telemetrySub?.cancel();
           _telemetrySub = null;
@@ -279,7 +279,7 @@ class Esp32Service {
       }
 
       if (telemetryChar != null) {
-        print('[ESP32-BLE] ✅ Telemetry Characteristic Found! Subscribing to notifications...');
+        debugPrint('[ESP32-BLE] ✅ Telemetry Characteristic Found! Subscribing to notifications...');
         await telemetryChar.setNotifyValue(true);
 
         _telemetrySub?.cancel();
@@ -321,7 +321,7 @@ class Esp32Service {
                 bleBuffer = "";
               }
             } catch (e) {
-              print('[ESP32-BLE] ⚠️ Buffer processing error: $e');
+              debugPrint('[ESP32-BLE] ⚠️ Buffer processing error: $e');
             }
           }
         });
@@ -339,11 +339,11 @@ class Esp32Service {
 
         return true;
       } else {
-        print('[ESP32-BLE] ❌ Telemetry characteristic not found on device.');
+        debugPrint('[ESP32-BLE] ❌ Telemetry characteristic not found on device.');
         return false;
       }
     } catch (e) {
-      print('[ESP32-BLE] ❌ Connection error: $e');
+      debugPrint('[ESP32-BLE] ❌ Connection error: $e');
       try {
         await device.disconnect();
       } catch (_) {}
@@ -367,7 +367,7 @@ class Esp32Service {
         await dev!.disconnect(timeout: 2);
       }
     } catch (e) {
-      print('[ESP32-BLE] Disconnect error: $e');
+      debugPrint('[ESP32-BLE] Disconnect error: $e');
     }
   }
 

@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -50,7 +49,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   @override
   Widget build(BuildContext context) {
     final tripProv = Provider.of<TripProvider>(context);
-    final themeProv = Provider.of<ThemeProvider>(context);
 
     return Scaffold(
       backgroundColor: HardwarePalette.chalkChassis,
@@ -82,7 +80,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                   border: Border.all(color: const Color(0xFFFF5722), width: 1.5),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFFFF5722).withOpacity(0.25),
+                      color: const Color(0xFFFF5722).withValues(alpha: 0.25),
                       blurRadius: 18,
                       offset: const Offset(0, 4),
                     ),
@@ -119,7 +117,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFF5722).withOpacity(0.2),
+                              color: const Color(0xFFFF5722).withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -217,7 +215,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 border: Border.all(color: HardwarePalette.matrixBorderLight, width: 1.0),
                 boxShadow: [
                   BoxShadow(
-                    color: HardwarePalette.isDark ? Colors.black.withOpacity(0.35) : const Color(0xFF23201C).withOpacity(0.10),
+                    color: HardwarePalette.isDark ? Colors.black.withValues(alpha: 0.35) : const Color(0xFF23201C).withValues(alpha: 0.10),
                     blurRadius: 20,
                     offset: const Offset(0, 6),
                   ),
@@ -267,7 +265,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               boxShadow: isSelected
                   ? [
                       BoxShadow(
-                        color: const Color(0xFFE53935).withOpacity(0.40),
+                        color: const Color(0xFFE53935).withValues(alpha: 0.40),
                         blurRadius: 10,
                         offset: const Offset(0, 3),
                       ),
@@ -298,7 +296,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                         border: Border.all(color: Colors.white, width: 1.5),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFFEF4444).withOpacity(0.5),
+                            color: const Color(0xFFEF4444).withValues(alpha: 0.5),
                             blurRadius: 4,
                             offset: const Offset(0, 1),
                           ),

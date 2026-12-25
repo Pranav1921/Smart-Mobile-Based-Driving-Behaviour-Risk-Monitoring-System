@@ -42,7 +42,7 @@ class CrashScreen extends StatelessWidget {
         titleSpacing: 14,
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
-          child: Container(color: HardwarePalette.criticalRed.withOpacity(0.6), height: 1),
+          child: Container(color: HardwarePalette.criticalRed.withValues(alpha: 0.6), height: 1),
         ),
         title: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -58,7 +58,7 @@ class CrashScreen extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: HardwarePalette.debossedChassis,
                   borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: HardwarePalette.criticalRed.withOpacity(0.4)),
+                  border: Border.all(color: HardwarePalette.criticalRed.withValues(alpha: 0.4)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -189,7 +189,7 @@ class CrashScreen extends StatelessWidget {
                   border: Border.all(color: const Color(0xFF34D399), width: 1.5),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF10B981).withOpacity(0.4),
+                      color: const Color(0xFF10B981).withValues(alpha: 0.4),
                       blurRadius: 14,
                       offset: const Offset(0, 4),
                     ),
@@ -302,7 +302,7 @@ class CrashScreen extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF43F5E).withOpacity(0.2),
+                          color: const Color(0xFFF43F5E).withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(2),
                         ),
                         child: Text(

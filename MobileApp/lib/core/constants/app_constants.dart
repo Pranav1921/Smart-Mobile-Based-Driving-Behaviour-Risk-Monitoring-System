@@ -1,1 +1,1 @@
-/// Application-wide constants and configuration values.
+// Application-wide constants and configuration values.

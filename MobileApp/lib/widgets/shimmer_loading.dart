@@ -43,9 +43,9 @@ class _TacticalShimmerState extends State<TacticalShimmer> with SingleTickerProv
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                Colors.white.withOpacity(0.04),
-                Colors.white.withOpacity(0.18),
-                Colors.white.withOpacity(0.04),
+                Colors.white.withValues(alpha: 0.04),
+                Colors.white.withValues(alpha: 0.18),
+                Colors.white.withValues(alpha: 0.04),
               ],
               stops: const [0.0, 0.5, 1.0],
               transform: _SlidingGradientTransform(slidePercent: _controller.value),
@@ -200,7 +200,7 @@ class _NeonLoadingIndicatorState extends State<NeonLoadingIndicator> with Single
             child: CircularProgressIndicator(
               strokeWidth: 3.2,
               valueColor: AlwaysStoppedAnimation<Color>(activeColor),
-              backgroundColor: activeColor.withOpacity(0.15),
+              backgroundColor: activeColor.withValues(alpha: 0.15),
             ),
           ),
           if (widget.message != null) ...[

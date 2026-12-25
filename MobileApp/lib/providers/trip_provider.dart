@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:geolocator/geolocator.dart';
 import '../models/order_model.dart';
 import '../models/trip_model.dart';
 import '../models/transaction_model.dart';
@@ -303,7 +302,7 @@ class TripProvider extends ChangeNotifier {
   void lockDashcamEvidence({String reason = 'High-G Impact Event'}) {
     _isDashcamEvidenceLocked = true;
     _lockedDashcamEvidence = List<Map<String, dynamic>>.from(_dashcamRingBuffer);
-    print('[TripProvider] 📹 Auto-locked 20-frame dashcam evidence buffer: $reason');
+    debugPrint('[TripProvider] 📹 Auto-locked 20-frame dashcam evidence buffer: $reason');
     final dId = _currentDriverId ?? 'agent-x';
     final dName = _currentDriverName ?? 'Field Operator';
     SocketService.emitLockedDashcamEvidence(
@@ -399,8 +398,9 @@ class TripProvider extends ChangeNotifier {
     };
 
     for (final v in _journeyViolations) {
-      if (v.ruleType == 'overspeed') map['Overspeeding'] = (map['Overspeeding'] ?? 0) + 1;
-      else if (v.ruleType == 'harsh_braking') map['Harsh Braking'] = (map['Harsh Braking'] ?? 0) + 1;
+      if (v.ruleType == 'overspeed') {
+        map['Overspeeding'] = (map['Overspeeding'] ?? 0) + 1;
+      } else if (v.ruleType == 'harsh_braking') map['Harsh Braking'] = (map['Harsh Braking'] ?? 0) + 1;
       else if (v.ruleType == 'sharp_turn') map['Sharp Turning'] = (map['Sharp Turning'] ?? 0) + 1;
       else if (v.ruleType == 'school_zone' || v.ruleType == 'hospital_silence') map['School / Silence Zone'] = (map['School / Silence Zone'] ?? 0) + 1;
     }
@@ -408,8 +408,9 @@ class TripProvider extends ChangeNotifier {
     for (final trip in _history) {
       for (final e in trip.events) {
         final t = e.type.toLowerCase();
-        if (t.contains('speed')) map['Overspeeding'] = (map['Overspeeding'] ?? 0) + 1;
-        else if (t.contains('brak')) map['Harsh Braking'] = (map['Harsh Braking'] ?? 0) + 1;
+        if (t.contains('speed')) {
+          map['Overspeeding'] = (map['Overspeeding'] ?? 0) + 1;
+        } else if (t.contains('brak')) map['Harsh Braking'] = (map['Harsh Braking'] ?? 0) + 1;
         else if (t.contains('turn') || t.contains('swerve')) map['Sharp Turning'] = (map['Sharp Turning'] ?? 0) + 1;
         else if (t.contains('zone') || t.contains('school')) map['School / Silence Zone'] = (map['School / Silence Zone'] ?? 0) + 1;
       }
@@ -695,8 +696,14 @@ class TripProvider extends ChangeNotifier {
 
     SocketService.onTrafficUpdateCallback = (data) {
       _trafficLevel = (data['level'] ?? data['trafficLevel'] ?? 'MODERATE').toString().toUpperCase();
-      _dynamicTrafficSpeedLimit = (data['speedLimit'] as num?)?.toDouble() ?? (_trafficLevel == 'HEAVY' ? 20.0 : (_trafficLevel == 'MODERATE' ? 35.0 : 50.0));
-      _trafficDelayMinutes = (data['delayMinutes'] as num?)?.toInt() ?? (_trafficLevel == 'HEAVY' ? 12 : (_trafficLevel == 'MODERATE' ? 4 : 0));
+      if (_trafficLevel == 'CLEAR') {
+        // Clear congestion override so normal road and geofence rules (e.g. 25 km/h school zones) govern speed
+        _dynamicTrafficSpeedLimit = null;
+        _trafficDelayMinutes = 0;
+      } else {
+        _dynamicTrafficSpeedLimit = (data['speedLimit'] as num?)?.toDouble() ?? (_trafficLevel == 'HEAVY' ? 20.0 : 35.0);
+        _trafficDelayMinutes = (data['delayMinutes'] as num?)?.toInt() ?? (_trafficLevel == 'HEAVY' ? 12 : 4);
+      }
       if (data['corridors'] is List) {
         _trafficCorridors = List<Map<String, dynamic>>.from((data['corridors'] as List).map((c) => Map<String, dynamic>.from(c as Map)));
       }
@@ -789,7 +796,6 @@ class TripProvider extends ChangeNotifier {
     }
     _currentDriverId ??= (_currentProfile?.driverId.isNotEmpty == true ? _currentProfile!.driverId : 'DRV-UNASSIGNED');
     _currentDriverName ??= (_currentProfile?.name.isNotEmpty == true ? _currentProfile!.name : 'Unassigned Driver');
-    _currentRegionId ??= 'puttur_taluk';
     SocketService.setCurrentDriver(id: _currentDriverId, name: _currentDriverName);
     notifyListeners();
 
@@ -834,7 +840,7 @@ class TripProvider extends ChangeNotifier {
       vehicleModel: _currentProfile?.vehicleName ?? '',
       driverId: dId,
       driverName: dName,
-      regionId: _currentRegionId ?? 'puttur_taluk',
+      regionId: _currentRegionId,
       lat: lat,
       lng: lng,
       speed: speed,
@@ -910,7 +916,7 @@ class TripProvider extends ChangeNotifier {
         notifyListeners();
       }
     } catch (e) {
-      print('[TripProvider] Error loading backend orders: $e');
+      debugPrint('[TripProvider] Error loading backend orders: $e');
     }
   }
 
@@ -1061,7 +1067,7 @@ class TripProvider extends ChangeNotifier {
       vehicleModel: _currentProfile?.vehicleName ?? '',
       driverId: _currentDriverId ?? driverId,
       driverName: _currentDriverName ?? driverName ?? "Driver",
-      regionId: _currentRegionId ?? regionId,
+      regionId: _currentRegionId,
       lat: _currentLat ?? 0.0,
       lng: _currentLng ?? 0.0,
       speed: _currentSpeed,
@@ -1593,7 +1599,7 @@ class TripProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  List<List<double>> _routeCoordinates = [];
+  final List<List<double>> _routeCoordinates = [];
   List<DriverTrip> _history = [];
   DriverTrip? _lastCompletedTrip;
 
@@ -1608,7 +1614,6 @@ class TripProvider extends ChangeNotifier {
   double? _lastLng;
   double _currentHeading = 0.0;
   double _lastForce = 0.0;
-  DateTime? _lastEmitTime;
   String _currentRegionId = 'puttur_taluk';
   String get currentRegionId => _currentRegionId;
 
@@ -1616,7 +1621,6 @@ class TripProvider extends ChangeNotifier {
   DateTime? _lastHighSpeedTime;
   Timer? _stillnessTimer;
   Timer? _telemetryTimer;
-  Timer? _cameraStreamingTimer;
 
   bool get isShiftActive => _isShiftActive;
   bool get isTripActive => _isTripActive;
@@ -2257,10 +2261,11 @@ class TripProvider extends ChangeNotifier {
     _shiftStartTime = DateTime.now();
     _fatigueWarning90Emitted = false;
     _fatigueWarning120Emitted = false;
+    _startDashcamRingBuffer();
     final savedProfile = await LocalStorageService.getProfile();
     _currentDriverId = driverId ?? savedProfile?.driverId ?? _currentDriverId;
     _currentDriverName = driverName ?? savedProfile?.name ?? _currentDriverName ?? 'Driver';
-    _currentRegionId = regionId ?? savedProfile?.regionId ?? _currentRegionId ?? 'regional';
+    _currentRegionId = regionId ?? savedProfile?.regionId ?? _currentRegionId;
     SocketService.setCurrentDriver(id: _currentDriverId, name: _currentDriverName);
     _saveShiftState(true);
     _startFullSensorSuite();
@@ -2293,6 +2298,7 @@ class TripProvider extends ChangeNotifier {
     _fatigueWarning120Emitted = false;
     _saveShiftState(false);
     _telemetryTimer?.cancel();
+    _dashcamRingTimer?.cancel();
     _stopLiveCameraStreaming();
     onShiftStateChanged?.call(false);
 
@@ -2385,7 +2391,7 @@ class TripProvider extends ChangeNotifier {
           _throttledSensorNotify();
         },
         onError: (err) {
-          print("[TripProvider] Accel stream error: $err");
+          debugPrint("[TripProvider] Accel stream error: $err");
         },
         cancelOnError: false,
       );
@@ -2405,7 +2411,7 @@ class TripProvider extends ChangeNotifier {
           _throttledSensorNotify();
         },
         onError: (err) {
-          print("[TripProvider] Gyro stream error: $err");
+          debugPrint("[TripProvider] Gyro stream error: $err");
         },
         cancelOnError: false,
       );
@@ -3092,7 +3098,7 @@ class TripProvider extends ChangeNotifier {
   void _startLiveCameraStreaming() {
     _cameraStreamTimer?.cancel();
     _isLiveCamActive = true;
-    print("[TripProvider] 🎥 Starting live camera streaming to admin dashboard...");
+    debugPrint("[TripProvider] 🎥 Starting live camera streaming to admin dashboard...");
 
     _cameraStreamTimer = Timer.periodic(const Duration(milliseconds: 1200), (timer) async {
       if (!_isLiveCamActive) {
@@ -3115,7 +3121,7 @@ class TripProvider extends ChangeNotifier {
           SocketService.emitLiveFrame(dId, telemetryFrame);
         }
       } catch (e) {
-        print("[TripProvider] Live camera frame stream exception: $e");
+        debugPrint("[TripProvider] Live camera frame stream exception: $e");
       } finally {
         _isCapturingFrame = false;
       }
@@ -3123,7 +3129,7 @@ class TripProvider extends ChangeNotifier {
   }
 
   void _stopLiveCameraStreaming() {
-    print("[TripProvider] 🛑 Stopping live camera stream.");
+    debugPrint("[TripProvider] 🛑 Stopping live camera stream.");
     _cameraStreamTimer?.cancel();
     _cameraStreamTimer = null;
     _isLiveCamActive = false;
@@ -3212,7 +3218,7 @@ class TripProvider extends ChangeNotifier {
       vehicleModel: _currentProfile?.vehicleName ?? '',
       driverId: dId,
       driverName: dName,
-      regionId: _currentRegionId ?? 'puttur_taluk',
+      regionId: _currentRegionId,
       lat: _currentLat ?? 12.7749,
       lng: _currentLng ?? 75.2023,
       speed: _currentSpeed,
@@ -3250,7 +3256,7 @@ class TripProvider extends ChangeNotifier {
       vehiclePlate: _currentProfile?.vehiclePlateNumber ?? 'KA-19-PT-2026',
       reason: "Manual SOS Panic Triggered by Operator",
       region: 'Puttur',
-      regionId: _currentRegionId ?? 'puttur_taluk',
+      regionId: _currentRegionId,
     );
     _escalateEmergency(isSos: true);
     notifyListeners();
@@ -3311,7 +3317,7 @@ class TripProvider extends ChangeNotifier {
 
     final lat = _currentLat ?? 12.7749;
     final lng = _currentLng ?? 75.2023;
-    final heading = _currentHeading ?? 0.0;
+    final heading = _currentHeading;
 
     _checkRoadRules(_currentSpeed, heading, lat, lng);
     _checkProximityAlerts(lat, lng);

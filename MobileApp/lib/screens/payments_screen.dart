@@ -12,7 +12,6 @@ import '../widgets/upi_qr_scanner_modal.dart';
 import '../widgets/upi_payment_modal.dart';
 import '../widgets/tactical_sidebar.dart';
 import 'history_screen.dart';
-import 'rules_rewards_screen.dart';
 
 class PaymentsScreen extends StatefulWidget {
   final bool isEmbedded;
@@ -95,7 +94,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                     children: [
                       Container(
                         padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(color: Colors.amber.withOpacity(0.15), shape: BoxShape.circle),
+                        decoration: BoxDecoration(color: Colors.amber.withValues(alpha: 0.15), shape: BoxShape.circle),
                         child: const Icon(Icons.stars_rounded, color: Colors.amber, size: 22),
                       ),
                       const SizedBox(width: 10),
@@ -104,7 +103,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(color: NeonColors.primaryGreen.withOpacity(0.12), borderRadius: BorderRadius.circular(10)),
+                    decoration: BoxDecoration(color: NeonColors.primaryGreen.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
                     child: Text("${trip.totalClaimedPoints} pts", style: GoogleFonts.spaceGrotesk(color: NeonColors.primaryGreen, fontWeight: FontWeight.w800, fontSize: 12)),
                   ),
                 ],
@@ -129,8 +128,8 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                         padding: const EdgeInsets.symmetric(vertical: 10),
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? NeonColors.primaryGreen.withOpacity(0.2)
-                              : (isAvailable ? const Color(0xFF161B22) : Colors.white.withOpacity(0.02)),
+                              ? NeonColors.primaryGreen.withValues(alpha: 0.2)
+                              : (isAvailable ? const Color(0xFF161B22) : Colors.white.withValues(alpha: 0.02)),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                             color: isSelected ? NeonColors.primaryGreen : (isAvailable ? NeonColors.border : Colors.white10),
@@ -232,7 +231,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(22),
                 boxShadow: [
-                  BoxShadow(color: NeonColors.primaryGreen.withOpacity(0.2), blurRadius: 20, offset: const Offset(0, 4)),
+                  BoxShadow(color: NeonColors.primaryGreen.withValues(alpha: 0.2), blurRadius: 20, offset: const Offset(0, 4)),
                 ],
               ),
               child: Column(
@@ -403,10 +402,10 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: NeonColors.primaryGreen.withOpacity(0.3), width: 1.2),
+        border: Border.all(color: NeonColors.primaryGreen.withValues(alpha: 0.3), width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: NeonColors.primaryGreen.withOpacity(0.1),
+            color: NeonColors.primaryGreen.withValues(alpha: 0.1),
             blurRadius: 20,
             offset: const Offset(0, 6),
           ),
@@ -435,7 +434,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.08),
+                  color: Colors.white.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -567,7 +566,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
             border: Border.all(color: NeonColors.border),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.15),
+                color: Colors.black.withValues(alpha: 0.15),
                 blurRadius: 10,
                 offset: const Offset(0, 3),
               ),
@@ -578,9 +577,9 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.12),
+                  color: color.withValues(alpha: 0.12),
                   shape: BoxShape.circle,
-                  border: Border.all(color: color.withOpacity(0.3)),
+                  border: Border.all(color: color.withValues(alpha: 0.3)),
                 ),
                 child: Icon(icon, color: color, size: 20),
               ),
@@ -637,9 +636,9 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                         width: 52,
                         height: 52,
                         decoration: BoxDecoration(
-                          color: col.withOpacity(0.14),
+                          color: col.withValues(alpha: 0.14),
                           shape: BoxShape.circle,
-                          border: Border.all(color: col.withOpacity(0.4)),
+                          border: Border.all(color: col.withValues(alpha: 0.4)),
                         ),
                         child: Icon(p['icon'] as IconData, color: col, size: 22),
                       ),
@@ -760,7 +759,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.14),
+                  color: color.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(icon, color: color, size: 18),
@@ -830,7 +829,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Colors.redAccent.withOpacity(0.12),
+                      color: Colors.redAccent.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: const Icon(Icons.arrow_upward_rounded, color: Colors.redAccent, size: 16),
@@ -865,7 +864,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF10B981).withOpacity(0.12),
+                          color: const Color(0xFF10B981).withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(

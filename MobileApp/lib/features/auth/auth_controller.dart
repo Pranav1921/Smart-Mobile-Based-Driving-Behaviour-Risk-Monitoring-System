@@ -1,2 +1,2 @@
-/// Controller for authentication logic.
-/// Manages login, logout, and session state.
+// Controller for authentication logic.
+// Manages login, logout, and session state.

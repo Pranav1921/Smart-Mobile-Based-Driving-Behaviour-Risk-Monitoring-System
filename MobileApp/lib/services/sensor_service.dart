@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 import 'package:vibration/vibration.dart';
 
@@ -39,11 +40,7 @@ class SensorService {
   SensorService._();
 
   static Stream<AccelerometerEvent> getRawAccelerometerStream() {
-    try {
-      return accelerometerEventStream(samplingPeriod: SensorInterval.gameInterval);
-    } catch (_) {
-      return accelerometerEvents;
-    }
+    return accelerometerEventStream(samplingPeriod: SensorInterval.gameInterval);
   }
 
   static Stream<UserAccelerometerEvent> getAccelerometerStream() {
@@ -76,12 +73,12 @@ class SensorService {
             }
           },
           onError: (err) {
-            print("[SensorService] Raw accelerometer fallback error: $err");
+            debugPrint("[SensorService] Raw accelerometer fallback error: $err");
           },
           cancelOnError: false,
         );
       } catch (e) {
-        print("[SensorService] Raw accelerometer fallback exception: $e");
+        debugPrint("[SensorService] Raw accelerometer fallback exception: $e");
       }
     }
 
@@ -97,19 +94,19 @@ class SensorService {
               }
             },
             onError: (err) {
-              print("[SensorService] userAccelerometerEventStream error: $err, falling back to raw accelerometer");
+              debugPrint("[SensorService] userAccelerometerEventStream error: $err, falling back to raw accelerometer");
               startRawFallback();
             },
             cancelOnError: false,
           );
         } catch (e) {
-          print("[SensorService] userAccelerometerEventStream exception: $e, falling back to raw accelerometer");
+          debugPrint("[SensorService] userAccelerometerEventStream exception: $e, falling back to raw accelerometer");
           startRawFallback();
         }
 
         fallbackTimer = Timer(const Duration(milliseconds: 300), () {
           if (!hasReceivedUserAccel) {
-            print("[SensorService] No linear accel events received within 300ms. Activating raw accelerometer fallback...");
+            debugPrint("[SensorService] No linear accel events received within 300ms. Activating raw accelerometer fallback...");
             startRawFallback();
           }
         });
@@ -125,24 +122,16 @@ class SensorService {
   }
 
   static Stream<GyroscopeEvent> getGyroscopeStream() {
-    try {
-      return gyroscopeEventStream(samplingPeriod: SensorInterval.gameInterval);
-    } catch (_) {
-      return gyroscopeEvents;
-    }
+    return gyroscopeEventStream(samplingPeriod: SensorInterval.gameInterval);
   }
 
   static Stream<MagnetometerEvent> getMagnetometerStream() {
-    try {
-      return magnetometerEventStream(samplingPeriod: SensorInterval.gameInterval);
-    } catch (_) {
-      return magnetometerEvents;
-    }
+    return magnetometerEventStream(samplingPeriod: SensorInterval.gameInterval);
   }
 
   static Future<void> vibrate({int duration = 500}) async {
     try {
-      if (await Vibration.hasVibrator() ?? false) {
+      if (await Vibration.hasVibrator()) {
         Vibration.vibrate(duration: duration);
       }
     } catch (_) {}
@@ -195,12 +184,12 @@ class SensorService {
               emitCurrent();
             },
             onError: (err) {
-              print("[SensorService] Gyro stream warning: $err");
+              debugPrint("[SensorService] Gyro stream warning: $err");
             },
             cancelOnError: false,
           );
         } catch (e) {
-          print("[SensorService] Could not initialize gyroscope: $e");
+          debugPrint("[SensorService] Could not initialize gyroscope: $e");
         }
 
         try {
@@ -226,12 +215,12 @@ class SensorService {
               emitCurrent();
             },
             onError: (err) {
-              print("[SensorService] Accelerometer stream warning: $err");
+              debugPrint("[SensorService] Accelerometer stream warning: $err");
             },
             cancelOnError: false,
           );
         } catch (e) {
-          print("[SensorService] Could not initialize accelerometer: $e");
+          debugPrint("[SensorService] Could not initialize accelerometer: $e");
         }
       },
       onCancel: () {

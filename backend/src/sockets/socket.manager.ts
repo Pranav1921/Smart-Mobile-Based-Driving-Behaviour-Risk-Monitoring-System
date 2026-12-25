@@ -4231,7 +4231,7 @@ export class SocketManager {
 
 
       // ── DYNAMIC TRAFFIC FLOW & SPEED LIMIT CONTROLLER ─────────────────────
-      socket.on('set_traffic_condition', (data: { level?: 'CLEAR' | 'MODERATE' | 'HEAVY'; corridorId?: string; speedLimit?: number; roadName?: string; delayMinutes?: number; driverId?: string }) => {
+      const handleSetTrafficCondition = (data: { level?: 'CLEAR' | 'MODERATE' | 'HEAVY'; corridorId?: string; speedLimit?: number; roadName?: string; delayMinutes?: number; driverId?: string }) => {
         const level = data.level || 'MODERATE';
         const speedLimit = data.speedLimit ?? (level === 'HEAVY' ? 20 : (level === 'MODERATE' ? 35 : 50));
         const delayMinutes = data.delayMinutes ?? (level === 'HEAVY' ? 12 : (level === 'MODERATE' ? 4 : 0));
@@ -4280,7 +4280,10 @@ export class SocketManager {
           this.io?.to(`driver:${data.driverId}`).emit('traffic_condition_update', payload);
           this.io?.to(data.driverId).emit('traffic_condition_update', payload);
         }
-      });
+      };
+
+      socket.on('set_traffic_condition', handleSetTrafficCondition);
+      socket.on('admin_set_traffic_condition', handleSetTrafficCondition);
 
       socket.on('get_traffic', () => {
         socket.emit('traffic_snapshot', liveTrafficCorridors);

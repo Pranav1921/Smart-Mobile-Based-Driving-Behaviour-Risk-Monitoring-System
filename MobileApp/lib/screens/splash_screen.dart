@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../core/constants/app_strings.dart';
 import '../providers/auth_provider.dart';
 import '../routes/app_routes.dart';
 import '../core/theme/neon_theme.dart';

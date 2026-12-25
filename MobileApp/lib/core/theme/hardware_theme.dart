@@ -213,7 +213,7 @@ class HardwareDeco {
       ),
       boxShadow: [
         BoxShadow(
-          color: HardwarePalette.isDark ? Colors.black.withOpacity(0.25) : const Color(0xFF23201C).withOpacity(0.04),
+          color: HardwarePalette.isDark ? Colors.black.withValues(alpha: 0.25) : const Color(0xFF23201C).withValues(alpha: 0.04),
           blurRadius: 8,
           offset: const Offset(0, 3),
         ),

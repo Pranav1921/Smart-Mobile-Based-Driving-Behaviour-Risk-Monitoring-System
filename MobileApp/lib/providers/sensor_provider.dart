@@ -6,7 +6,6 @@ import '../models/event_model.dart';
 import '../services/sensor_service.dart';
 import '../services/haptic_service.dart';
 import '../services/voice_service.dart';
-import '../services/socket_service.dart';
 import '../services/notification_service.dart';
 import '../services/api_service.dart';
 import 'package:uuid/uuid.dart';
@@ -26,7 +25,6 @@ class SensorProvider extends ChangeNotifier {
   SensorDeviceStatus _gpsStatus = SensorDeviceStatus.healthy;
   DateTime? _lastPhoneAccelTimestamp;
   DateTime? _lastPhoneGyroTimestamp;
-  DateTime? _lastGpsTimestamp;
   Timer? _healthWatchdogTimer;
 
   // Smoothing buffers (Adaptive Exponential Moving Average) for fluid, instantaneous motion
@@ -109,7 +107,6 @@ class SensorProvider extends ChangeNotifier {
   void updateGpsStatus(bool hasSignal, double speedKph) {
     _rawSpeed = speedKph;
     if (hasSignal) {
-      _lastGpsTimestamp = DateTime.now();
       if (_gpsStatus != SensorDeviceStatus.healthy) {
         _gpsStatus = SensorDeviceStatus.healthy;
         notifyListeners();
@@ -170,8 +167,6 @@ class SensorProvider extends ChangeNotifier {
   void Function(String reason, double gForce, double speedBefore)? onCrashDetected;
   void Function(String type, double zForce, double lat, double lng, String roadName)? onRoadHazardDetected;
   void Function(String type, double hit, String tip)? onSafetyEvent;
-  final List<double> _recentZAxisReadings = [];
-
   StreamSubscription<UserAccelerometerEvent>? _sensorSub;
   StreamSubscription<GyroscopeEvent>? _gyroSub;
   StreamSubscription<MagnetometerEvent>? _magSub;
@@ -424,14 +419,14 @@ class SensorProvider extends ChangeNotifier {
           _fuseSensorData();
         },
         onError: (err) {
-          print("[SensorProvider] Accelerometer error: $err");
+          debugPrint("[SensorProvider] Accelerometer error: $err");
           _phoneAccelStatus = SensorDeviceStatus.defective;
           notifyListeners();
         },
         cancelOnError: false,
       );
     } catch (e) {
-      print("[SensorProvider] Accelerometer setup exception: $e");
+      debugPrint("[SensorProvider] Accelerometer setup exception: $e");
       _phoneAccelStatus = SensorDeviceStatus.unsupported;
     }
 
@@ -459,14 +454,14 @@ class SensorProvider extends ChangeNotifier {
           _fuseSensorData();
         },
         onError: (err) {
-          print("[SensorProvider] Gyroscope error: $err");
+          debugPrint("[SensorProvider] Gyroscope error: $err");
           _phoneGyroStatus = SensorDeviceStatus.defective;
           notifyListeners();
         },
         cancelOnError: false,
       );
     } catch (e) {
-      print("[SensorProvider] Gyroscope setup exception: $e");
+      debugPrint("[SensorProvider] Gyroscope setup exception: $e");
       _phoneGyroStatus = SensorDeviceStatus.unsupported;
     }
 

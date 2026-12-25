@@ -7,7 +7,6 @@ import '../core/constants/app_strings.dart';
 import '../core/theme/hardware_theme.dart';
 import '../providers/auth_provider.dart';
 import '../providers/trip_provider.dart';
-import '../providers/theme_provider.dart';
 import '../routes/app_routes.dart';
 import '../services/haptic_service.dart';
 import '../services/sound_effect_service.dart';
@@ -330,7 +329,7 @@ class TacticalSidebar extends StatelessWidget {
               ),
               Container(width: 1, height: 24, color: HardwarePalette.matrixBorderLight),
               Expanded(
-                child: _reportMiniStat("KM", "${totalDistance.toStringAsFixed(1)}", HardwarePalette.silkscreenDark),
+                child: _reportMiniStat("KM", totalDistance.toStringAsFixed(1), HardwarePalette.silkscreenDark),
               ),
               Container(width: 1, height: 24, color: HardwarePalette.matrixBorderLight),
               Expanded(

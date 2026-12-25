@@ -81,7 +81,7 @@ class _MonthlyReportSheetState extends State<_MonthlyReportSheet> {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: HardwarePalette.signalEmerald.withOpacity(0.12),
+                        color: HardwarePalette.signalEmerald.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: const Icon(Icons.bar_chart_rounded, color: HardwarePalette.signalEmerald, size: 22),
@@ -157,7 +157,7 @@ class _MonthlyReportSheetState extends State<_MonthlyReportSheet> {
                     Expanded(
                       child: _buildMetricCard(
                         title: "DISTANCE COVERED",
-                        val: "${totalDistance.toStringAsFixed(1)}",
+                        val: totalDistance.toStringAsFixed(1),
                         sub: "KM LOGGED",
                         color: const Color(0xFF3B82F6),
                         icon: Icons.alt_route_rounded,
@@ -273,10 +273,10 @@ class _MonthlyReportSheetState extends State<_MonthlyReportSheet> {
                                       begin: Alignment.topCenter,
                                       end: Alignment.bottomCenter,
                                       colors: isHighlight
-                                          ? [HardwarePalette.signalEmerald, HardwarePalette.signalEmerald.withOpacity(0.6)]
+                                          ? [HardwarePalette.signalEmerald, HardwarePalette.signalEmerald.withValues(alpha: 0.6)]
                                           : [
                                               _selectedTabIndex == 0 ? const Color(0xFF3B82F6) : const Color(0xFF10B981),
-                                              (_selectedTabIndex == 0 ? const Color(0xFF3B82F6) : const Color(0xFF10B981)).withOpacity(0.35)
+                                              (_selectedTabIndex == 0 ? const Color(0xFF3B82F6) : const Color(0xFF10B981)).withValues(alpha: 0.35)
                                             ],
                                     ),
                                     borderRadius: BorderRadius.circular(6),
@@ -461,7 +461,7 @@ class _MonthlyReportSheetState extends State<_MonthlyReportSheet> {
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.04),
+                    color: Colors.black.withValues(alpha: 0.04),
                     blurRadius: 4,
                     offset: const Offset(0, 2),
                   ),

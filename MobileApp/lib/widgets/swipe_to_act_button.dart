@@ -107,7 +107,7 @@ class _SwipeToActButtonState extends State<SwipeToActButton> with SingleTickerPr
             borderRadius: BorderRadius.circular(widget.height / 2),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.04),
+                color: Colors.black.withValues(alpha: 0.04),
                 blurRadius: 6,
                 offset: const Offset(0, 2),
               ),
@@ -154,7 +154,7 @@ class _SwipeToActButtonState extends State<SwipeToActButton> with SingleTickerPr
                       borderRadius: BorderRadius.circular((widget.height - 8.0) / 2),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF23201C).withOpacity(0.12),
+                          color: const Color(0xFF23201C).withValues(alpha: 0.12),
                           blurRadius: 6,
                           offset: const Offset(0, 2),
                         ),

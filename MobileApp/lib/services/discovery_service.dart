@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/constants/app_urls.dart';
 
@@ -44,13 +45,13 @@ class DiscoveryService {
     _activeHost = formatted;
     _cacheHost(formatted);
     _hostStreamController.add(formatted);
-    print('[AutoDiscovery] 💾 Manually set and cached target host: $formatted');
+    debugPrint('[AutoDiscovery] 💾 Manually set and cached target host: $formatted');
   }
 
   /// Automatically discovers the SmartDrive backend on the local network (Zero-Config)
   /// Even if Wi-Fi or DHCP IP changes, this dynamically finds the active backend.
   static Future<String?> autoDiscoverHost({bool forceRefresh = false}) async {
-    print('[AutoDiscovery] 🔍 Starting zero-config backend discovery (forceRefresh: $forceRefresh)...');
+    debugPrint('[AutoDiscovery] 🔍 Starting zero-config backend discovery (forceRefresh: $forceRefresh)...');
 
     final prefs = await SharedPreferences.getInstance();
 
@@ -59,7 +60,7 @@ class DiscoveryService {
       final cached = prefs.getString(_keyCachedHost);
       if (cached != null && cached.isNotEmpty) {
         if (await probeHealth(cached, timeoutMs: 800)) {
-          print('[AutoDiscovery] ⚡ Cached backend host verified: $cached');
+          debugPrint('[AutoDiscovery] ⚡ Cached backend host verified: $cached');
           _activeHost = cached;
           return cached;
         }
@@ -88,7 +89,7 @@ class DiscoveryService {
 
     final validQuick = quickResults.firstWhere((h) => h != null, orElse: () => null);
     if (validQuick != null) {
-      print('[AutoDiscovery] 🚀 Candidate backend responded: $validQuick');
+      debugPrint('[AutoDiscovery] 🚀 Candidate backend responded: $validQuick');
       _cacheHost(validQuick);
       return validQuick;
     }
@@ -96,7 +97,7 @@ class DiscoveryService {
     // ── Phase 3: UDP Broadcast Discovery (50 - 350ms) ───────────────────
     final udpFound = await _discoverViaUdp();
     if (udpFound != null) {
-      print('[AutoDiscovery] ✨ Backend discovered via UDP Beacon: $udpFound');
+      debugPrint('[AutoDiscovery] ✨ Backend discovered via UDP Beacon: $udpFound');
       _cacheHost(udpFound);
       return udpFound;
     }
@@ -104,12 +105,12 @@ class DiscoveryService {
     // ── Phase 4: Fast Parallel Subnet Sweep (< 1.5s) ────────────────────
     final subnetFound = await _discoverViaSubnetSweep();
     if (subnetFound != null) {
-      print('[AutoDiscovery] 🎯 Backend found via Subnet Sweep: $subnetFound');
+      debugPrint('[AutoDiscovery] 🎯 Backend found via Subnet Sweep: $subnetFound');
       _cacheHost(subnetFound);
       return subnetFound;
     }
 
-    print('[AutoDiscovery] ⚠️ Auto-discovery fallback to default: ${AppUrls.socketUrl}');
+    debugPrint('[AutoDiscovery] ⚠️ Auto-discovery fallback to default: ${AppUrls.socketUrl}');
     _activeHost = AppUrls.socketUrl;
     return AppUrls.socketUrl;
   }

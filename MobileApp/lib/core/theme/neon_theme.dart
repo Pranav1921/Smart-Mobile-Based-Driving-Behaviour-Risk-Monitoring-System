@@ -36,12 +36,12 @@ class NeonColors {
   static Color get card => isDark ? darkCard : lightCard;
   static Color get text => isDark ? darkText : lightText;
   static Color get subtext => isDark ? darkSubtext : lightSubtext;
-  static Color get border => isDark ? Colors.white.withOpacity(0.08) : const Color(0xFFE2E8F0);
+  static Color get border => isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0);
   static Color get darkGrey => isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9);
   static Color get backgroundBlack => isDark ? const Color(0xFF0B0F17) : const Color(0xFFF8FAFC);
   static Color get bgGray => background;
   static Color get subtextGray => subtext;
-  static Color get surfaceMuted => isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.04);
+  static Color get surfaceMuted => isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.04);
 
   // Compatibility Aliases
   static const Color accent = green;
@@ -130,7 +130,7 @@ class NeonTheme {
       boxShadow: [
         if (shadow)
           BoxShadow(
-            color: Colors.black.withOpacity(NeonColors.isDark ? 0.25 : 0.04),
+            color: Colors.black.withValues(alpha: NeonColors.isDark ? 0.25 : 0.04),
             blurRadius: 14,
             offset: const Offset(0, 4),
           ),
@@ -143,10 +143,10 @@ class NeonTheme {
     return BoxDecoration(
       color: NeonColors.card,
       borderRadius: BorderRadius.circular(radius),
-      border: Border.all(color: color.withOpacity(0.3), width: 1.0),
+      border: Border.all(color: color.withValues(alpha: 0.3), width: 1.0),
       boxShadow: [
         BoxShadow(
-          color: color.withOpacity(0.10),
+          color: color.withValues(alpha: 0.10),
           blurRadius: 16,
           offset: const Offset(0, 4),
         ),
@@ -161,7 +161,7 @@ class NeonTheme {
       border: Border.all(color: borderColor ?? NeonColors.border, width: 1.0),
       boxShadow: [
         BoxShadow(
-          color: Colors.black.withOpacity(0.06),
+          color: Colors.black.withValues(alpha: 0.06),
           blurRadius: 10,
           offset: const Offset(0, 2),
         ),
@@ -175,7 +175,7 @@ class NeonTheme {
       borderRadius: BorderRadius.circular(radius),
       boxShadow: [
         BoxShadow(
-          color: (color ?? NeonColors.primaryGreen).withOpacity(0.2),
+          color: (color ?? NeonColors.primaryGreen).withValues(alpha: 0.2),
           blurRadius: 10,
           offset: const Offset(0, 3),
         ),
@@ -186,12 +186,12 @@ class NeonTheme {
   static BoxDecoration glassCard({double radius = 20, Color? color}) {
     final bool isDark = NeonColors.isDark;
     return BoxDecoration(
-      color: (color ?? (isDark ? const Color(0xFF131B26) : Colors.white)).withOpacity(isDark ? 0.75 : 0.90),
+      color: (color ?? (isDark ? const Color(0xFF131B26) : Colors.white)).withValues(alpha: isDark ? 0.75 : 0.90),
       borderRadius: BorderRadius.circular(radius),
-      border: Border.all(color: isDark ? Colors.white.withOpacity(0.08) : Colors.black.withOpacity(0.05), width: 1.0),
+      border: Border.all(color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05), width: 1.0),
       boxShadow: [
         BoxShadow(
-          color: Colors.black.withOpacity(isDark ? 0.2 : 0.04),
+          color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
           blurRadius: 16,
           offset: const Offset(0, 4),
         ),

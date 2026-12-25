@@ -290,7 +290,7 @@ class _UpiQrScannerModalState extends State<UpiQrScannerModal> with SingleTicker
         if (pn != null && pn.isNotEmpty) name = Uri.decodeComponent(pn);
         if (am != null && double.tryParse(am) != null) amount = double.parse(am);
 
-        final lower = (name + " " + upiId).toLowerCase();
+        final lower = ("$name $upiId").toLowerCase();
         if (lower.contains("fuel") || lower.contains("petrol") || lower.contains("diesel") || lower.contains("iocl") || lower.contains("hpcl") || lower.contains("bpcl")) {
           category = PaymentCategory.fuel;
         } else if (lower.contains("toll") || lower.contains("fastag") || lower.contains("nhai")) {
@@ -417,13 +417,13 @@ class _UpiQrScannerModalState extends State<UpiQrScannerModal> with SingleTicker
                       borderRadius: BorderRadius.circular(24),
                       border: Border.all(
                         color: _isCameraInitialized
-                            ? NeonColors.primaryGreen.withOpacity(0.5)
+                            ? NeonColors.primaryGreen.withValues(alpha: 0.5)
                             : NeonColors.border,
                         width: 1.5,
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: (_isCameraInitialized ? NeonColors.primaryGreen : Colors.black).withOpacity(0.12),
+                          color: (_isCameraInitialized ? NeonColors.primaryGreen : Colors.black).withValues(alpha: 0.12),
                           blurRadius: 20,
                           offset: const Offset(0, 4),
                         ),
@@ -470,7 +470,7 @@ class _UpiQrScannerModalState extends State<UpiQrScannerModal> with SingleTicker
                                           color: _isFlashOn ? Colors.amberAccent : NeonColors.primaryGreen,
                                           boxShadow: [
                                             BoxShadow(
-                                              color: (_isFlashOn ? Colors.amberAccent : NeonColors.primaryGreen).withOpacity(0.9),
+                                              color: (_isFlashOn ? Colors.amberAccent : NeonColors.primaryGreen).withValues(alpha: 0.9),
                                               blurRadius: 8,
                                               spreadRadius: 2,
                                             ),
@@ -486,7 +486,7 @@ class _UpiQrScannerModalState extends State<UpiQrScannerModal> with SingleTicker
                                   child: Icon(
                                     Icons.qr_code_2_rounded,
                                     size: 64,
-                                    color: Colors.white.withOpacity(0.10),
+                                    color: Colors.white.withValues(alpha: 0.10),
                                   ),
                                 ),
                               ],
@@ -500,7 +500,7 @@ class _UpiQrScannerModalState extends State<UpiQrScannerModal> with SingleTicker
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
-                                color: Colors.black.withOpacity(0.65),
+                                color: Colors.black.withValues(alpha: 0.65),
                                 borderRadius: BorderRadius.circular(20),
                                 border: Border.all(color: Colors.white12),
                               ),
@@ -515,7 +515,7 @@ class _UpiQrScannerModalState extends State<UpiQrScannerModal> with SingleTicker
                                       color: _isCameraInitialized ? const Color(0xFF00FF9D) : Colors.amberAccent,
                                       boxShadow: [
                                         BoxShadow(
-                                          color: (_isCameraInitialized ? const Color(0xFF00FF9D) : Colors.amberAccent).withOpacity(0.8),
+                                          color: (_isCameraInitialized ? const Color(0xFF00FF9D) : Colors.amberAccent).withValues(alpha: 0.8),
                                           blurRadius: 4,
                                         ),
                                       ],
@@ -551,7 +551,7 @@ class _UpiQrScannerModalState extends State<UpiQrScannerModal> with SingleTicker
                                 child: Container(
                                   padding: const EdgeInsets.all(7),
                                   decoration: BoxDecoration(
-                                    color: Colors.black.withOpacity(0.65),
+                                    color: Colors.black.withValues(alpha: 0.65),
                                     shape: BoxShape.circle,
                                     border: Border.all(color: Colors.white24),
                                   ),
@@ -575,7 +575,7 @@ class _UpiQrScannerModalState extends State<UpiQrScannerModal> with SingleTicker
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                                     decoration: BoxDecoration(
-                                      color: _isFlashOn ? Colors.amber.withOpacity(0.30) : Colors.black87,
+                                      color: _isFlashOn ? Colors.amber.withValues(alpha: 0.30) : Colors.black87,
                                       borderRadius: BorderRadius.circular(20),
                                       border: Border.all(
                                         color: _isFlashOn ? Colors.amber : Colors.white24,
@@ -659,7 +659,7 @@ class _UpiQrScannerModalState extends State<UpiQrScannerModal> with SingleTicker
                           border: Border.all(color: HardwarePalette.matrixBorderLight),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF23201C).withOpacity(0.03),
+                              color: const Color(0xFF23201C).withValues(alpha: 0.03),
                               blurRadius: 6,
                               offset: const Offset(0, 2),
                             ),
@@ -739,7 +739,7 @@ class _UpiQrScannerModalState extends State<UpiQrScannerModal> with SingleTicker
                         border: Border.all(color: HardwarePalette.matrixBorderLight),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFF23201C).withOpacity(0.03),
+                            color: const Color(0xFF23201C).withValues(alpha: 0.03),
                             blurRadius: 6,
                             offset: const Offset(0, 2),
                           ),
@@ -750,7 +750,7 @@ class _UpiQrScannerModalState extends State<UpiQrScannerModal> with SingleTicker
                           Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: col.withOpacity(0.12),
+                              color: col.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Icon(m['icon'] as IconData, color: col, size: 20),
@@ -876,9 +876,9 @@ class _UpiQrScannerModalState extends State<UpiQrScannerModal> with SingleTicker
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                   decoration: BoxDecoration(
-                    color: NeonColors.primaryGreen.withOpacity(0.18),
+                    color: NeonColors.primaryGreen.withValues(alpha: 0.18),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: NeonColors.primaryGreen.withOpacity(0.4)),
+                    border: Border.all(color: NeonColors.primaryGreen.withValues(alpha: 0.4)),
                   ),
                   child: Text(
                     _isPermissionDenied ? "Open App Settings" : "Retry Camera",
@@ -910,7 +910,7 @@ class _UpiQrScannerModalState extends State<UpiQrScannerModal> with SingleTicker
         ),
         // Dark vignette overlay to heighten focus on QR frame
         Container(
-          color: Colors.black.withOpacity(0.25),
+          color: Colors.black.withValues(alpha: 0.25),
         ),
       ],
     );

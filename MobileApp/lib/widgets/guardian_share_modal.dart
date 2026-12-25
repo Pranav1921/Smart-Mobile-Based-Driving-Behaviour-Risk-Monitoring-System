@@ -41,7 +41,7 @@ class _GuardianShareSheet extends StatelessWidget {
         border: Border.all(color: HardwarePalette.matrixBorderLight, width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.3),
+            color: Colors.black.withValues(alpha: 0.3),
             blurRadius: 20,
             offset: const Offset(0, -4),
           ),
@@ -56,7 +56,7 @@ class _GuardianShareSheet extends StatelessWidget {
               width: 44,
               height: 4,
               decoration: BoxDecoration(
-                color: HardwarePalette.silkscreenSubtle.withOpacity(0.4),
+                color: HardwarePalette.silkscreenSubtle.withValues(alpha: 0.4),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -72,7 +72,7 @@ class _GuardianShareSheet extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: const Color(0xFFECFDF5),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFF10B981).withOpacity(0.4)),
+                  border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.4)),
                 ),
                 child: const Icon(Icons.shield_rounded, color: Color(0xFF059669), size: 24),
               ),

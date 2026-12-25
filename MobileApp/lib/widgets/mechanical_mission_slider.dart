@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../core/theme/hardware_theme.dart';
 import '../services/haptic_service.dart';
 import '../services/sound_effect_service.dart';
 
@@ -162,19 +161,19 @@ class _MechanicalMissionSliderState extends State<MechanicalMissionSlider> with 
                 color: _isCompleted
                     ? widget.accentColor
                     : progress > 0.35
-                        ? widget.accentColor.withOpacity(0.7)
+                        ? widget.accentColor.withValues(alpha: 0.7)
                         : const Color(0xFF333B47),
                 width: 1.5,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.18),
+                  color: Colors.black.withValues(alpha: 0.18),
                   blurRadius: 8,
                   offset: const Offset(0, 2),
                 ),
                 if (progress > 0.1 || _isCompleted)
                   BoxShadow(
-                    color: widget.accentColor.withOpacity(0.25 * progress),
+                    color: widget.accentColor.withValues(alpha: 0.25 * progress),
                     blurRadius: 12,
                     spreadRadius: 1,
                   ),
@@ -193,8 +192,8 @@ class _MechanicalMissionSliderState extends State<MechanicalMissionSlider> with 
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         colors: [
-                          widget.accentColor.withOpacity(0.25),
-                          widget.accentColor.withOpacity(0.65),
+                          widget.accentColor.withValues(alpha: 0.25),
+                          widget.accentColor.withValues(alpha: 0.65),
                         ],
                       ),
                       borderRadius: BorderRadius.circular(widget.height / 2),
@@ -276,13 +275,13 @@ class _MechanicalMissionSliderState extends State<MechanicalMissionSlider> with 
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.28),
+                          color: Colors.black.withValues(alpha: 0.28),
                           blurRadius: 6,
                           offset: const Offset(0, 2),
                         ),
                         if (progress > 0.2)
                           BoxShadow(
-                            color: widget.accentColor.withOpacity(0.5),
+                            color: widget.accentColor.withValues(alpha: 0.5),
                             blurRadius: 10,
                             spreadRadius: 1,
                           ),

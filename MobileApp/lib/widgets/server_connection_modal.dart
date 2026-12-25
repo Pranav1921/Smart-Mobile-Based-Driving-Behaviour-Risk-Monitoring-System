@@ -119,7 +119,7 @@ class _ServerConnectionSheetState extends State<_ServerConnectionSheet> {
         border: Border.all(color: HardwarePalette.matrixBorderLight, width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.3),
+            color: Colors.black.withValues(alpha: 0.3),
             blurRadius: 20,
             offset: const Offset(0, -4),
           ),
@@ -135,7 +135,7 @@ class _ServerConnectionSheetState extends State<_ServerConnectionSheet> {
                 width: 44,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: HardwarePalette.silkscreenSubtle.withOpacity(0.4),
+                  color: HardwarePalette.silkscreenSubtle.withValues(alpha: 0.4),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -149,8 +149,8 @@ class _ServerConnectionSheetState extends State<_ServerConnectionSheet> {
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: isConnected
-                        ? HardwarePalette.signalEmerald.withOpacity(0.12)
-                        : Colors.red.withOpacity(0.12),
+                        ? HardwarePalette.signalEmerald.withValues(alpha: 0.12)
+                        : Colors.red.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
@@ -190,8 +190,8 @@ class _ServerConnectionSheetState extends State<_ServerConnectionSheet> {
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
                     color: isConnected
-                        ? HardwarePalette.signalEmerald.withOpacity(0.15)
-                        : Colors.red.withOpacity(0.15),
+                        ? HardwarePalette.signalEmerald.withValues(alpha: 0.15)
+                        : Colors.red.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
@@ -266,13 +266,13 @@ class _ServerConnectionSheetState extends State<_ServerConnectionSheet> {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
                   color: _probeSuccess
-                      ? HardwarePalette.signalEmerald.withOpacity(0.1)
-                      : Colors.orange.withOpacity(0.1),
+                      ? HardwarePalette.signalEmerald.withValues(alpha: 0.1)
+                      : Colors.orange.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
                     color: _probeSuccess
-                        ? HardwarePalette.signalEmerald.withOpacity(0.3)
-                        : Colors.orange.withOpacity(0.3),
+                        ? HardwarePalette.signalEmerald.withValues(alpha: 0.3)
+                        : Colors.orange.withValues(alpha: 0.3),
                   ),
                 ),
                 child: Row(
@@ -381,8 +381,8 @@ class _ServerConnectionSheetState extends State<_ServerConnectionSheet> {
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                         decoration: BoxDecoration(
                           color: SocketService.isGhatModeActive
-                              ? const Color(0xFF38BDF8).withOpacity(0.2)
-                              : HardwarePalette.signalEmerald.withOpacity(0.15),
+                              ? const Color(0xFF38BDF8).withValues(alpha: 0.2)
+                              : HardwarePalette.signalEmerald.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
@@ -446,7 +446,7 @@ class _ServerConnectionSheetState extends State<_ServerConnectionSheet> {
               decoration: BoxDecoration(
                 color: const Color(0xFF0F172A),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.4), width: 1.0),
+                border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.4), width: 1.0),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -476,7 +476,7 @@ class _ServerConnectionSheetState extends State<_ServerConnectionSheet> {
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.5),
+                      color: Colors.black.withValues(alpha: 0.5),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: Colors.white12),
                     ),

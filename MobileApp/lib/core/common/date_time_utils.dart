@@ -1,1 +1,1 @@
-/// Utility functions for date and time formatting and manipulation.
+// Utility functions for date and time formatting and manipulation.

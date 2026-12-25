@@ -1,1 +1,1 @@
-/// Detector for identifying sharp turning events.
+// Detector for identifying sharp turning events.

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
 
@@ -11,7 +12,7 @@ class GpsService {
 
     serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
-      print('[GpsService] Device GPS / Location services switch is OFF in Android quick settings.');
+      debugPrint('[GpsService] Device GPS / Location services switch is OFF in Android quick settings.');
       return false;
     }
 
@@ -19,13 +20,13 @@ class GpsService {
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
       if (permission == LocationPermission.denied) {
-        print('[GpsService] Location permission was denied by user.');
+        debugPrint('[GpsService] Location permission was denied by user.');
         return false;
       }
     }
     
     if (permission == LocationPermission.deniedForever) {
-      print('[GpsService] Location permission permanently denied. Enable in Settings -> Apps -> FleetGuard -> Permissions -> Location.');
+      debugPrint('[GpsService] Location permission permanently denied. Enable in Settings -> Apps -> FleetGuard -> Permissions -> Location.');
       return false;
     }
 
@@ -39,14 +40,18 @@ class GpsService {
       Position? pos;
       try {
         pos = await Geolocator.getCurrentPosition(
-          desiredAccuracy: LocationAccuracy.high,
-          timeLimit: const Duration(seconds: 8),
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            timeLimit: Duration(seconds: 8),
+          ),
         );
       } catch (_) {
         try {
           pos = await Geolocator.getCurrentPosition(
-            desiredAccuracy: LocationAccuracy.medium,
-            timeLimit: const Duration(seconds: 4),
+            locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.medium,
+              timeLimit: Duration(seconds: 4),
+            ),
           );
         } catch (_) {}
       }
@@ -68,7 +73,7 @@ class GpsService {
   static Stream<Position> getLocationStream({bool useKalmanFilter = true}) async* {
     final hasPerm = await requestPermission();
     if (!hasPerm) {
-      print('[GpsService] Location permission denied.');
+      debugPrint('[GpsService] Location permission denied.');
       return;
     }
 
@@ -79,7 +84,7 @@ class GpsService {
         timeLimit: Duration(seconds: 10),
       ),
     ).handleError((err) {
-      print('[GpsService] Location stream error: $err');
+      debugPrint('[GpsService] Location stream error: $err');
     });
 
     if (!useKalmanFilter) {

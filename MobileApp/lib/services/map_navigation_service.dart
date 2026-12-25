@@ -14,7 +14,7 @@ class MapNavigationService {
   static Future<List<LatLng>> fetchRoadRoute(double startLat, double startLng, double endLat, double endLng) async {
     try {
       final uri = Uri.parse(
-        'https://router.project-osrm.org/route/v1/driving/\,\;\,\=full&geometries=geojson',
+        'https://router.project-osrm.org/route/v1/driving/,;,=full&geometries=geojson',
       );
       final req = await _httpClient.getUrl(uri);
       final resp = await req.close();

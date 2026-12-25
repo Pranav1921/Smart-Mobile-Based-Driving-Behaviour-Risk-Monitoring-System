@@ -20,7 +20,7 @@ class VehicleLaunchDialog extends StatefulWidget {
     return showGeneralDialog(
       context: context,
       barrierDismissible: false,
-      barrierColor: Colors.black.withOpacity(0.85),
+      barrierColor: Colors.black.withValues(alpha: 0.85),
       transitionDuration: const Duration(milliseconds: 300),
       pageBuilder: (ctx, anim1, anim2) => VehicleLaunchDialog(
         onComplete: onComplete,
@@ -160,12 +160,12 @@ class _VehicleLaunchDialogState extends State<VehicleLaunchDialog> with TickerPr
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: NeonColors.primaryGreen.withOpacity(0.25),
+                            color: NeonColors.primaryGreen.withValues(alpha: 0.25),
                             width: 1.5,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: NeonColors.primaryGreen.withOpacity(0.15),
+                              color: NeonColors.primaryGreen.withValues(alpha: 0.15),
                               blurRadius: 30,
                               spreadRadius: 2,
                             ),
@@ -180,7 +180,7 @@ class _VehicleLaunchDialogState extends State<VehicleLaunchDialog> with TickerPr
                         child: CircularProgressIndicator(
                           value: _rpmAnim.value / 100.0,
                           strokeWidth: 4.5,
-                          backgroundColor: Colors.white.withOpacity(0.06),
+                          backgroundColor: Colors.white.withValues(alpha: 0.06),
                           valueColor: const AlwaysStoppedAnimation<Color>(NeonColors.primaryGreen),
                         ),
                       ),
@@ -247,12 +247,12 @@ class _VehicleLaunchDialogState extends State<VehicleLaunchDialog> with TickerPr
                             ),
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(
-                              color: NeonColors.primaryGreen.withOpacity(0.7),
+                              color: NeonColors.primaryGreen.withValues(alpha: 0.7),
                               width: 2.0,
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: NeonColors.primaryGreen.withOpacity(0.4),
+                                color: NeonColors.primaryGreen.withValues(alpha: 0.4),
                                 blurRadius: 20,
                                 offset: const Offset(0, 4),
                               ),
@@ -268,9 +268,9 @@ class _VehicleLaunchDialogState extends State<VehicleLaunchDialog> with TickerPr
                                   width: 74,
                                   height: 28,
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF38BDF8).withOpacity(0.25),
+                                    color: const Color(0xFF38BDF8).withValues(alpha: 0.25),
                                     borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.5)),
+                                    border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.5)),
                                   ),
                                   child: const Center(
                                     child: Icon(Icons.shield_rounded, color: Colors.white70, size: 16),
@@ -348,12 +348,12 @@ class _VehicleLaunchDialogState extends State<VehicleLaunchDialog> with TickerPr
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0D1117).withOpacity(0.9),
+                  color: const Color(0xFF0D1117).withValues(alpha: 0.9),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: NeonColors.primaryGreen.withOpacity(0.4), width: 1.2),
+                  border: Border.all(color: NeonColors.primaryGreen.withValues(alpha: 0.4), width: 1.2),
                   boxShadow: [
                     BoxShadow(
-                      color: NeonColors.primaryGreen.withOpacity(0.12),
+                      color: NeonColors.primaryGreen.withValues(alpha: 0.12),
                       blurRadius: 16,
                       offset: const Offset(0, 4),
                     ),
@@ -427,7 +427,7 @@ class _PerspectiveRoadPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = NeonColors.primaryGreen.withOpacity(0.18)
+      ..color = NeonColors.primaryGreen.withValues(alpha: 0.18)
       ..strokeWidth = 1.5
       ..style = PaintingStyle.stroke;
 
@@ -444,7 +444,7 @@ class _PerspectiveRoadPainter extends CustomPainter {
 
     // Center Speed Line Dashes (Zooming effect)
     final dashPaint = Paint()
-      ..color = const Color(0xFFFDE047).withOpacity(0.6)
+      ..color = const Color(0xFFFDE047).withValues(alpha: 0.6)
       ..strokeWidth = 3.0
       ..style = PaintingStyle.stroke;
 
@@ -470,8 +470,8 @@ class _HeadlightsPainter extends CustomPainter {
         begin: Alignment.bottomCenter,
         end: Alignment.topCenter,
         colors: [
-          const Color(0xFFFDE047).withOpacity(0.35),
-          const Color(0xFFFDE047).withOpacity(0.0),
+          const Color(0xFFFDE047).withValues(alpha: 0.35),
+          const Color(0xFFFDE047).withValues(alpha: 0.0),
         ],
       ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
 

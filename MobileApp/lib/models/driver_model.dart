@@ -1,5 +1,6 @@
 import 'package:url_launcher/url_launcher.dart';
 
+// ignore: constant_identifier_names
 enum DriverType { TACTICAL, STANDARD }
 
 typedef DriverModel = DriverProfile;
@@ -93,6 +94,7 @@ class DriverProfile {
     double? currentSafetyScore,
     bool? isOnboarded,
     int? xp,
+    int? level,
     int? streak,
     List<String>? badges,
     String? emergencyContactName,

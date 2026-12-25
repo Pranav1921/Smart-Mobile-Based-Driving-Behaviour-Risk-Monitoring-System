@@ -1,1 +1,1 @@
-/// Detector for identifying overspeed violations.
+// Detector for identifying overspeed violations.

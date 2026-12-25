@@ -38,7 +38,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final auth = Provider.of<AuthProvider>(context);
     final trip = Provider.of<TripProvider>(context);
     final sensor = Provider.of<SensorProvider>(context, listen: false);
-    final theme = Provider.of<ThemeProvider>(context);
     final p = auth.profile;
 
     final double safetyScore = p.currentSafetyScore;
@@ -70,7 +69,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     border: Border.all(color: const Color(0xFFFDE68A), width: 1.5),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.orange.withOpacity(0.4),
+                        color: Colors.orange.withValues(alpha: 0.4),
                         blurRadius: 10,
                         offset: const Offset(0, 3),
                       ),
@@ -121,7 +120,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     border: Border.all(color: const Color(0xFF818CF8), width: 1.8),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF6366F1).withOpacity(0.3),
+                        color: const Color(0xFF6366F1).withValues(alpha: 0.3),
                         blurRadius: 12,
                         offset: const Offset(0, 4),
                       ),
@@ -135,7 +134,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           Container(
                             padding: const EdgeInsets.all(6),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF6366F1).withOpacity(0.2),
+                              color: const Color(0xFF6366F1).withValues(alpha: 0.2),
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(Icons.handshake_rounded, color: Color(0xFFA5B4FC), size: 18),
@@ -169,7 +168,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                         decoration: BoxDecoration(
-                          color: Colors.black.withOpacity(0.3),
+                          color: Colors.black.withValues(alpha: 0.3),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(color: Colors.white12),
                         ),
@@ -237,7 +236,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   decoration: BoxDecoration(
                     color: HardwarePalette.milledSurface,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFF10B981).withOpacity(0.4)),
+                    border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.4)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -311,7 +310,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: (isAhead ? const Color(0xFF38BDF8) : Colors.amberAccent).withOpacity(0.15),
+                                  color: (isAhead ? const Color(0xFF38BDF8) : Colors.amberAccent).withValues(alpha: 0.15),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
@@ -326,7 +325,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ],
                           ),
                         );
-                      }).toList(),
+                      }),
                     ],
                   ),
                 ),
@@ -341,10 +340,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       colors: [Color(0xFF8B5CF6), Color(0xFF6D28D9)],
                     ),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Colors.white.withOpacity(0.9), width: 1.5),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.9), width: 1.5),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.purple.withOpacity(0.35),
+                        color: Colors.purple.withValues(alpha: 0.35),
                         blurRadius: 10,
                         offset: const Offset(0, 3),
                       ),
@@ -434,7 +433,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     border: Border.all(color: HardwarePalette.matrixBorderLight, width: 1.0),
                     boxShadow: [
                       BoxShadow(
-                        color: HardwarePalette.isDark ? Colors.black.withOpacity(0.2) : const Color(0xFF23201C).withOpacity(0.06),
+                        color: HardwarePalette.isDark ? Colors.black.withValues(alpha: 0.2) : const Color(0xFF23201C).withValues(alpha: 0.06),
                         blurRadius: 6,
                         offset: const Offset(0, 2),
                       ),
@@ -483,7 +482,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             shape: BoxShape.circle,
                             boxShadow: [
                               BoxShadow(
-                                color: const Color(0xFFE53935).withOpacity(0.5),
+                                color: const Color(0xFFE53935).withValues(alpha: 0.5),
                                 blurRadius: 4,
                               ),
                             ],
@@ -527,7 +526,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         border: Border.all(color: Colors.white, width: 1.2),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFFDC2626).withOpacity(0.45),
+                            color: const Color(0xFFDC2626).withValues(alpha: 0.45),
                             blurRadius: 6,
                             offset: const Offset(0, 2),
                           ),
@@ -570,7 +569,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             border: Border.all(color: HardwarePalette.matrixBorderLight, width: 1.0),
                             boxShadow: [
                               BoxShadow(
-                                color: HardwarePalette.isDark ? Colors.black.withOpacity(0.2) : const Color(0xFF23201C).withOpacity(0.04),
+                                color: HardwarePalette.isDark ? Colors.black.withValues(alpha: 0.2) : const Color(0xFF23201C).withValues(alpha: 0.04),
                                 blurRadius: 5,
                                 offset: const Offset(0, 2),
                               ),
@@ -597,7 +596,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 border: Border.all(color: Colors.white, width: 1.2),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: const Color(0xFFEF4444).withOpacity(0.5),
+                                    color: const Color(0xFFEF4444).withValues(alpha: 0.5),
                                     blurRadius: 4,
                                     offset: const Offset(0, 1),
                                   ),
@@ -630,7 +629,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       border: Border.all(color: HardwarePalette.matrixBorderLight, width: 1.0),
                       boxShadow: [
                         BoxShadow(
-                          color: HardwarePalette.isDark ? Colors.black.withOpacity(0.2) : const Color(0xFF23201C).withOpacity(0.04),
+                          color: HardwarePalette.isDark ? Colors.black.withValues(alpha: 0.2) : const Color(0xFF23201C).withValues(alpha: 0.04),
                           blurRadius: 5,
                           offset: const Offset(0, 2),
                         ),
@@ -671,7 +670,7 @@ class _HomeScreenState extends State<HomeScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
-            color: HardwarePalette.debossedSlot.withOpacity(0.6),
+            color: HardwarePalette.debossedSlot.withValues(alpha: 0.6),
             borderRadius: BorderRadius.circular(10),
           ),
           child: Row(
@@ -736,7 +735,7 @@ class _HomeScreenState extends State<HomeScreen> {
               border: Border.all(color: HardwarePalette.matrixBorderLight, width: 1.2),
               boxShadow: [
                 BoxShadow(
-                  color: HardwarePalette.isDark ? Colors.black.withOpacity(0.25) : const Color(0xFF23201C).withOpacity(0.04),
+                  color: HardwarePalette.isDark ? Colors.black.withValues(alpha: 0.25) : const Color(0xFF23201C).withValues(alpha: 0.04),
                   blurRadius: 12,
                   offset: const Offset(0, 4),
                 ),
@@ -862,8 +861,8 @@ class _HomeScreenState extends State<HomeScreen> {
           boxShadow: [
             BoxShadow(
               color: isActive
-                  ? const Color(0xFF0284C7).withOpacity(HardwarePalette.isDark ? 0.35 : 0.2)
-                  : (HardwarePalette.isDark ? Colors.black.withOpacity(0.2) : const Color(0xFF23201C).withOpacity(0.04)),
+                  ? const Color(0xFF0284C7).withValues(alpha: HardwarePalette.isDark ? 0.35 : 0.2)
+                  : (HardwarePalette.isDark ? Colors.black.withValues(alpha: 0.2) : const Color(0xFF23201C).withValues(alpha: 0.04)),
               blurRadius: isActive ? 14 : 8,
               offset: const Offset(0, 3),
             ),
@@ -879,7 +878,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   height: 44,
                   decoration: BoxDecoration(
                     color: isActive
-                        ? const Color(0xFF38BDF8).withOpacity(0.2)
+                        ? const Color(0xFF38BDF8).withValues(alpha: 0.2)
                         : HardwarePalette.debossedSlot,
                     shape: BoxShape.circle,
                     border: Border.all(
@@ -918,8 +917,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
                               color: isActive
-                                  ? const Color(0xFF10B981).withOpacity(0.2)
-                                  : Colors.grey.withOpacity(0.15),
+                                  ? const Color(0xFF10B981).withValues(alpha: 0.2)
+                                  : Colors.grey.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Row(
@@ -1006,7 +1005,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: HardwarePalette.debossedSlot.withOpacity(0.6),
+                color: HardwarePalette.debossedSlot.withValues(alpha: 0.6),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
@@ -1084,7 +1083,7 @@ class _HomeScreenState extends State<HomeScreen> {
           border: Border.all(color: HardwarePalette.matrixBorderLight, width: 1.0),
           boxShadow: [
             BoxShadow(
-              color: HardwarePalette.isDark ? Colors.black.withOpacity(0.2) : const Color(0xFF23201C).withOpacity(0.04),
+              color: HardwarePalette.isDark ? Colors.black.withValues(alpha: 0.2) : const Color(0xFF23201C).withValues(alpha: 0.04),
               blurRadius: 8,
               offset: const Offset(0, 3),
             ),
@@ -1244,9 +1243,9 @@ class _HomeScreenState extends State<HomeScreen> {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.08),
+          color: color.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: color.withOpacity(0.35)),
+          border: Border.all(color: color.withValues(alpha: 0.35)),
         ),
         child: Row(
           children: [
@@ -1441,7 +1440,7 @@ class _HomeScreenState extends State<HomeScreen> {
             border: Border.all(color: HardwarePalette.matrixBorderLight, width: 1.0),
             boxShadow: [
               BoxShadow(
-                color: HardwarePalette.isDark ? Colors.black.withOpacity(0.2) : const Color(0xFF23201C).withOpacity(0.04),
+                color: HardwarePalette.isDark ? Colors.black.withValues(alpha: 0.2) : const Color(0xFF23201C).withValues(alpha: 0.04),
                 blurRadius: 8,
                 offset: const Offset(0, 3),
               ),
@@ -1466,7 +1465,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           border: Border.all(color: Colors.white, width: 1.5),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFFEF4444).withOpacity(0.5),
+                              color: const Color(0xFFEF4444).withValues(alpha: 0.5),
                               blurRadius: 4,
                               offset: const Offset(0, 1),
                             ),
@@ -1642,7 +1641,7 @@ class _HomeScreenState extends State<HomeScreen> {
               border: Border.all(color: HardwarePalette.matrixBorderLight, width: 1.0),
               boxShadow: [
                 BoxShadow(
-                  color: HardwarePalette.isDark ? Colors.black.withOpacity(0.2) : const Color(0xFF23201C).withOpacity(0.03),
+                  color: HardwarePalette.isDark ? Colors.black.withValues(alpha: 0.2) : const Color(0xFF23201C).withValues(alpha: 0.03),
                   blurRadius: 6,
                   offset: const Offset(0, 2),
                 ),
@@ -1875,7 +1874,7 @@ class _HomeScreenState extends State<HomeScreen> {
         border: Border.all(color: HardwarePalette.matrixBorderLight, width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: HardwarePalette.isDark ? Colors.black.withOpacity(0.2) : const Color(0xFF23201C).withOpacity(0.04),
+            color: HardwarePalette.isDark ? Colors.black.withValues(alpha: 0.2) : const Color(0xFF23201C).withValues(alpha: 0.04),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),
@@ -1922,7 +1921,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   height: 38,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: HardwarePalette.signalEmerald.withOpacity(0.15),
+                    color: HardwarePalette.signalEmerald.withValues(alpha: 0.15),
                     border: Border.all(color: HardwarePalette.signalEmerald, width: 1.5),
                   ),
                   child: Center(
@@ -2057,9 +2056,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Container(
                     height: 44,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF4285F4).withOpacity(0.12),
+                      color: const Color(0xFF4285F4).withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFF4285F4).withOpacity(0.4)),
+                      border: Border.all(color: const Color(0xFF4285F4).withValues(alpha: 0.4)),
                     ),
                     child: Center(
                       child: Row(
@@ -2192,9 +2191,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Container(
                     height: 40,
                     decoration: BoxDecoration(
-                      color: trip.isRoadsideBreakdownDispatched ? const Color(0xFFDC2626) : const Color(0xFFDC2626).withOpacity(0.12),
+                      color: trip.isRoadsideBreakdownDispatched ? const Color(0xFFDC2626) : const Color(0xFFDC2626).withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFDC2626).withOpacity(0.6)),
+                      border: Border.all(color: const Color(0xFFDC2626).withValues(alpha: 0.6)),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -2235,9 +2234,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Container(
                     height: 40,
                     decoration: BoxDecoration(
-                      color: trip.isHandoverRequested ? const Color(0xFFD97706) : const Color(0xFFF59E0B).withOpacity(0.12),
+                      color: trip.isHandoverRequested ? const Color(0xFFD97706) : const Color(0xFFF59E0B).withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.5)),
+                      border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.5)),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -2364,7 +2363,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       Container(
                         padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFF5722).withOpacity(0.12),
+                          color: const Color(0xFFFF5722).withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: const Icon(
@@ -2386,7 +2385,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               border: Border.all(color: Colors.white, width: 1.5),
                               boxShadow: [
                                 BoxShadow(
-                                  color: const Color(0xFFEF4444).withOpacity(0.5),
+                                  color: const Color(0xFFEF4444).withValues(alpha: 0.5),
                                   blurRadius: 4,
                                   offset: const Offset(0, 1),
                                 ),
@@ -2470,7 +2469,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     "Waiting for real-time dispatch from Fleet Command...",
                     style: GoogleFonts.spaceGrotesk(
                       fontSize: 11,
-                      color: HardwarePalette.silkscreenSubtle.withOpacity(0.7),
+                      color: HardwarePalette.silkscreenSubtle.withValues(alpha: 0.7),
                     ),
                   ),
                 ],
@@ -2488,7 +2487,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 border: Border.all(color: HardwarePalette.matrixBorderLight),
                 boxShadow: [
                   BoxShadow(
-                    color: HardwarePalette.isDark ? Colors.black.withOpacity(0.2) : const Color(0xFF23201C).withOpacity(0.02),
+                    color: HardwarePalette.isDark ? Colors.black.withValues(alpha: 0.2) : const Color(0xFF23201C).withValues(alpha: 0.02),
                     blurRadius: 4,
                     offset: const Offset(0, 2),
                   ),
@@ -2670,7 +2669,7 @@ class _HomeScreenState extends State<HomeScreen> {
         border: Border.all(color: HardwarePalette.matrixBorderLight, width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: HardwarePalette.isDark ? Colors.black.withOpacity(0.2) : const Color(0xFF23201C).withOpacity(0.03),
+            color: HardwarePalette.isDark ? Colors.black.withValues(alpha: 0.2) : const Color(0xFF23201C).withValues(alpha: 0.03),
             blurRadius: 6,
             offset: const Offset(0, 2),
           ),
@@ -2739,9 +2738,9 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.06),
+          color: color.withValues(alpha: 0.06),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: color.withOpacity(0.2)),
+          border: Border.all(color: color.withValues(alpha: 0.2)),
         ),
         child: Column(
           children: [
@@ -2770,62 +2769,4 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildScrewRivet() {
-    return Container(
-      width: 10,
-      height: 10,
-      decoration: BoxDecoration(
-        color: const Color(0xFFE2E8F0),
-        shape: BoxShape.circle,
-        border: Border.all(color: const Color(0xFFCBD5E1), width: 1.0),
-      ),
-      child: Center(
-        child: Container(
-          width: 4,
-          height: 1,
-          color: const Color(0xFF94A3B8),
-        ),
-      ),
-    );
-  }
-}
-
-class _SkeuoSplinePainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = HardwarePalette.silkscreenDark
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0
-      ..strokeCap = StrokeCap.round;
-
-    final path = Path();
-    final points = [
-      Offset(0, size.height * 0.7),
-      Offset(size.width * 0.2, size.height * 0.72),
-      Offset(size.width * 0.38, size.height * 0.42),
-      Offset(size.width * 0.55, size.height * 0.2),
-      Offset(size.width * 0.72, size.height * 0.55),
-      Offset(size.width * 0.88, size.height * 0.4),
-      Offset(size.width, size.height * 0.35),
-    ];
-
-    path.moveTo(points.first.dx, points.first.dy);
-    for (int i = 0; i < points.length - 1; i++) {
-      final p1 = points[i];
-      final p2 = points[i + 1];
-      final controlX = p1.dx + (p2.dx - p1.dx) / 2;
-      path.cubicTo(controlX, p1.dy, controlX, p2.dy, p2.dx, p2.dy);
-    }
-
-    canvas.drawPath(path, paint);
-
-    // Peak dot
-    final peak = points[3];
-    canvas.drawCircle(peak, 5, Paint()..color = HardwarePalette.signalEmerald);
-    canvas.drawCircle(peak, 2, Paint()..color = Colors.white);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

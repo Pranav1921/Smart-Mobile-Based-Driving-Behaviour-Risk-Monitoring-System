@@ -90,7 +90,7 @@ class _DeliveryAnimationState extends State<DeliveryAnimation> with SingleTicker
                         height: 3,
                         margin: const EdgeInsets.only(right: 2),
                         decoration: BoxDecoration(
-                          color: isLight ? Colors.black45 : AppColors.primary.withOpacity(0.7),
+                          color: isLight ? Colors.black45 : AppColors.primary.withValues(alpha: 0.7),
                           shape: BoxShape.circle,
                         ),
                       ),

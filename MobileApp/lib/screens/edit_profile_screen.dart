@@ -241,7 +241,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   borderRadius: BorderRadius.circular(14),
                   boxShadow: [
                     BoxShadow(
-                      color: HardwarePalette.signalEmerald.withOpacity(0.35),
+                      color: HardwarePalette.signalEmerald.withValues(alpha: 0.35),
                       blurRadius: 10,
                       offset: const Offset(0, 4),
                     ),

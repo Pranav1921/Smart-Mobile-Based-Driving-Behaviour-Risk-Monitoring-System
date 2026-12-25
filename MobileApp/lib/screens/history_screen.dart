@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -9,10 +8,8 @@ import '../core/theme/hardware_theme.dart';
 import '../models/trip_model.dart';
 import '../models/transaction_model.dart';
 import '../providers/trip_provider.dart';
-import '../providers/theme_provider.dart';
 import '../services/haptic_service.dart';
 import '../widgets/upi_qr_scanner_modal.dart';
-import '../widgets/upi_payment_modal.dart';
 
 /// Unified model for the Chronological Price & Financial Audit Ledger
 class LedgerAuditEntry {
@@ -271,7 +268,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         border: Border.all(color: HardwarePalette.matrixBorderLight, width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -294,7 +291,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
-                  color: HardwarePalette.signalEmerald.withOpacity(0.12),
+                  color: HardwarePalette.signalEmerald.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
@@ -423,7 +420,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             boxShadow: isSelected
                 ? [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.04),
+                      color: Colors.black.withValues(alpha: 0.04),
                       blurRadius: 4,
                       offset: const Offset(0, 1),
                     ),
@@ -574,8 +571,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
             padding: const EdgeInsets.all(9),
             decoration: BoxDecoration(
               color: entry.isIncome
-                  ? HardwarePalette.signalEmerald.withOpacity(0.12)
-                  : entry.color.withOpacity(0.12),
+                  ? HardwarePalette.signalEmerald.withValues(alpha: 0.12)
+                  : entry.color.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(
@@ -635,7 +632,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     entry.meta!,
                     style: GoogleFonts.jetBrainsMono(
                       fontSize: 8.5,
-                      color: HardwarePalette.silkscreenSubtle.withOpacity(0.8),
+                      color: HardwarePalette.silkscreenSubtle.withValues(alpha: 0.8),
                     ),
                   ),
                 ],
@@ -720,7 +717,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         border: Border.all(color: HardwarePalette.matrixBorderLight, width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
+            color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 6,
             offset: const Offset(0, 2),
           ),
@@ -762,9 +759,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: HardwarePalette.signalEmerald.withOpacity(0.12),
+                  color: HardwarePalette.signalEmerald.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: HardwarePalette.signalEmerald.withOpacity(0.3)),
+                  border: Border.all(color: HardwarePalette.signalEmerald.withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -822,8 +819,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
                   color: score >= 80
-                      ? HardwarePalette.signalEmerald.withOpacity(0.12)
-                      : HardwarePalette.cautionAmber.withOpacity(0.12),
+                      ? HardwarePalette.signalEmerald.withValues(alpha: 0.12)
+                      : HardwarePalette.cautionAmber.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
@@ -943,7 +940,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     const SizedBox(height: 4),
                     Text(
                       "$dateStr • UTR: ${exp.utrNumber}",
-                      style: GoogleFonts.jetBrainsMono(fontSize: 8.5, color: HardwarePalette.silkscreenSubtle.withOpacity(0.8)),
+                      style: GoogleFonts.jetBrainsMono(fontSize: 8.5, color: HardwarePalette.silkscreenSubtle.withValues(alpha: 0.8)),
                     ),
                   ],
                 ),

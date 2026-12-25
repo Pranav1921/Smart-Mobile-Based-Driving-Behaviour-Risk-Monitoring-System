@@ -87,6 +87,15 @@ class SettingsScreen extends StatelessWidget {
             const SizedBox(height: 10),
             _actionTile(
               context,
+              Icons.sensors_rounded,
+              'ESP32 Sensor Node',
+              'Detect and test the connected hardware sensor node',
+              NeonColors.neonYellow,
+              () => _showEsp32DiscoveryModal(context),
+            ),
+            const SizedBox(height: 10),
+            _actionTile(
+              context,
               Icons.notifications_active_rounded,
               'Signal Stream & Alerts',
               'View live driver safety notifications & event log',
@@ -126,7 +135,7 @@ class SettingsScreen extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: (status?.isConnected ?? false) ? NeonColors.primaryGreen.withOpacity(0.15) : NeonColors.surfaceMuted,
+                        color: (status?.isConnected ?? false) ? NeonColors.primaryGreen.withValues(alpha: 0.15) : NeonColors.surfaceMuted,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
@@ -192,9 +201,9 @@ class SettingsScreen extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: NeonColors.primaryGreen.withOpacity(0.08),
+                        color: NeonColors.primaryGreen.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: NeonColors.primaryGreen.withOpacity(0.3)),
+                        border: Border.all(color: NeonColors.primaryGreen.withValues(alpha: 0.3)),
                       ),
                       child: Column(
                         children: [
@@ -234,9 +243,9 @@ class SettingsScreen extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: Colors.redAccent.withOpacity(0.08),
+                        color: Colors.redAccent.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Colors.redAccent.withOpacity(0.3)),
+                        border: Border.all(color: Colors.redAccent.withValues(alpha: 0.3)),
                       ),
                       child: Row(
                         children: [
@@ -287,7 +296,7 @@ class SettingsScreen extends StatelessWidget {
         border: Border.all(color: NeonColors.border),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(NeonColors.isDark ? 0.2 : 0.04),
+            color: Colors.black.withValues(alpha: NeonColors.isDark ? 0.2 : 0.04),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -317,7 +326,7 @@ class SettingsScreen extends StatelessWidget {
             boxShadow: isSelected
                 ? [
                     BoxShadow(
-                      color: NeonColors.primaryGreen.withOpacity(0.3),
+                      color: NeonColors.primaryGreen.withValues(alpha: 0.3),
                       blurRadius: 8,
                       offset: const Offset(0, 2),
                     ),
@@ -363,7 +372,7 @@ class SettingsScreen extends StatelessWidget {
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(NeonColors.isDark ? 0.2 : 0.04),
+              color: Colors.black.withValues(alpha: NeonColors.isDark ? 0.2 : 0.04),
               blurRadius: 10,
               offset: const Offset(0, 3),
             ),
@@ -400,7 +409,7 @@ class SettingsScreen extends StatelessWidget {
           border: Border.all(color: NeonColors.border),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(NeonColors.isDark ? 0.2 : 0.04),
+              color: Colors.black.withValues(alpha: NeonColors.isDark ? 0.2 : 0.04),
               blurRadius: 10,
               offset: const Offset(0, 3),
             ),
@@ -410,7 +419,7 @@ class SettingsScreen extends StatelessWidget {
           children: [
             Container(
               padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: color.withOpacity(0.12), borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
               child: Icon(icon, color: color, size: 20),
             ),
             const SizedBox(width: 14),
@@ -424,7 +433,7 @@ class SettingsScreen extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(Icons.chevron_right_rounded, color: NeonColors.subtext.withOpacity(0.5), size: 18),
+            Icon(Icons.chevron_right_rounded, color: NeonColors.subtext.withValues(alpha: 0.5), size: 18),
           ],
         ),
       ),

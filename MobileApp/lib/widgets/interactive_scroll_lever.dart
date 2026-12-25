@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../core/theme/hardware_theme.dart';
@@ -38,7 +37,7 @@ class _InteractiveScrollLeverState extends State<InteractiveScrollLever> {
         border: Border.all(color: HardwarePalette.matrixBorderLight, width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF23201C).withOpacity(0.04),
+            color: const Color(0xFF23201C).withValues(alpha: 0.04),
             blurRadius: 6,
             offset: const Offset(0, 2),
           ),
@@ -136,7 +135,7 @@ class _InteractiveScrollLeverState extends State<InteractiveScrollLever> {
                         border: Border.all(color: HardwarePalette.terracottaRed, width: 1.5),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.12),
+                            color: Colors.black.withValues(alpha: 0.12),
                             blurRadius: 4,
                             offset: const Offset(0, 2),
                           ),

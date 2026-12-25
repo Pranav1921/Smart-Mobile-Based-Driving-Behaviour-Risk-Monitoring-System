@@ -33,7 +33,7 @@ class GlassCard extends StatelessWidget {
     final cardColor = color ?? (isLight ? AppColors.surface : const Color(0xFF1E293B));
     final strokeColor = borderColor ?? (isLight ? AppColors.border : const Color(0xFF334155));
     final strokeWidth = borderSide?.width ?? 1.0;
-    final activeShadowColor = shadowColor ?? (isLight ? const Color(0xFFE5DFD3).withOpacity(0.7) : Colors.black.withOpacity(0.2));
+    final activeShadowColor = shadowColor ?? (isLight ? const Color(0xFFE5DFD3).withValues(alpha: 0.7) : Colors.black.withValues(alpha: 0.2));
 
     Widget cardContent = Container(
       width: width,

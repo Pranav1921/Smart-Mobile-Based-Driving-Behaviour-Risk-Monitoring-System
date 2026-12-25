@@ -1,1 +1,1 @@
-/// Controller for trip summary generation and analysis.
+// Controller for trip summary generation and analysis.

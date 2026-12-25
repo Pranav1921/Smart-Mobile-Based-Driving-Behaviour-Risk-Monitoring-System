@@ -801,6 +801,176 @@
       opacity: 1;
       transform: translateY(0);
     }
+
+    body {
+      align-items: stretch;
+      padding: 1rem 1.25rem 2rem;
+      background-color: #0b1120;
+      background-image: radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.08), transparent 40%);
+    }
+
+    .container {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 0.8rem;
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+
+    .container > header,
+    .target-bar,
+    .demo-note,
+    .demo-nav,
+    #driverSelectorCard,
+    #radarCard,
+    #voiceCard {
+      grid-column: 1 / -1;
+    }
+
+    .card {
+      padding: 0.9rem;
+      border-radius: 14px;
+      box-shadow: none;
+    }
+
+    .target-bar {
+      box-shadow: none;
+    }
+
+    #orderCard,
+    #speedCard,
+    #drivingEventsCard,
+    #emergencyCard,
+    #deadZoneCard {
+      grid-column: span 6;
+    }
+
+    .demo-note {
+      padding: 0.65rem 0.85rem;
+      border: 1px solid rgba(96, 165, 250, 0.24);
+      border-radius: 10px;
+      background: rgba(30, 58, 138, 0.18);
+      color: #bfdbfe;
+      font-size: 0.78rem;
+    }
+
+    .demo-nav {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      gap: 0.4rem;
+      overflow-x: auto;
+      padding: 0.5rem;
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      background: rgba(10, 14, 23, 0.94);
+      scrollbar-width: thin;
+    }
+
+    .demo-nav a {
+      flex: 0 0 auto;
+      padding: 0.45rem 0.7rem;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      color: #cbd5e1;
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .demo-nav a:hover,
+    .demo-nav a:focus-visible {
+      border-color: #334155;
+      background: #1e293b;
+      color: #fff;
+      outline: none;
+    }
+
+    .demo-nav a:focus-visible,
+    button:focus-visible,
+    summary:focus-visible {
+      outline: 2px solid #60a5fa;
+      outline-offset: 2px;
+    }
+
+    .driver-more {
+      margin-top: 0.65rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding-top: 0.6rem;
+    }
+
+    .driver-more summary {
+      width: fit-content;
+      color: #cbd5e1;
+      cursor: pointer;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    .driver-more[open] summary {
+      margin-bottom: 0.5rem;
+    }
+
+    [id$="Card"] {
+      scroll-margin-top: 4.5rem;
+    }
+
+    @media (max-width: 760px) {
+      body {
+        padding: 0.65rem 0.6rem 1.5rem;
+      }
+
+      .container {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.65rem;
+      }
+
+      .container > header,
+      .target-bar,
+      .demo-note,
+      .demo-nav,
+      #driverSelectorCard,
+      #orderCard,
+      #speedCard,
+      #drivingEventsCard,
+      #radarCard,
+      #emergencyCard,
+      #deadZoneCard,
+      #voiceCard {
+        grid-column: 1;
+      }
+
+      header {
+        align-items: flex-start;
+      }
+
+      .status-pill {
+        font-size: 0.66rem;
+      }
+
+      .card {
+        padding: 0.75rem;
+      }
+
+      .radar-grid {
+        grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      }
+    }
+
+    @media (max-width: 430px) {
+      .presets-row {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .target-bar {
+        align-items: flex-start;
+      }
+
+      .target-bar > div:last-child {
+        flex-wrap: wrap;
+      }
+    }
   </style>
 </head>
 
@@ -814,7 +984,7 @@
         <div class="brand-icon">🎮</div>
         <div>
           <h1>SmartDrive Fleet &amp; Driver Remote Studio</h1>
-          <p>Full Telemetry Puppet Control for Any Driver &amp; Fleet Asset</p>
+          <p>Simple controls for simulated fleet demos</p>
         </div>
       </div>
       <div id="connPill" class="status-pill">
@@ -822,6 +992,21 @@
         <span id="connText">GATEWAY ACTIVE • 20HZ</span>
       </div>
     </header>
+
+    <div class="demo-note">
+      Demo mode: controls below send simulated telemetry and alerts, not live vehicle or sensor data.
+    </div>
+
+    <nav class="demo-nav" aria-label="Simulation features">
+      <a href="#driverSelectorCard">Fleet</a>
+      <a href="#orderCard">Orders</a>
+      <a href="#speedCard">Speed</a>
+      <a href="#drivingEventsCard">Driving events</a>
+      <a href="#radarCard">Road hazards</a>
+      <a href="#emergencyCard">Emergency</a>
+      <a href="#deadZoneCard">Offline mode</a>
+      <a href="#voiceCard">Voice alert</a>
+    </nav>
 
     <!-- ACTIVE TARGET DRIVER BAR -->
     <div class="target-bar">
@@ -836,7 +1021,7 @@
     </div>
 
     <!-- 0. UNIFIED DRIVER SELECTOR SECTION -->
-    <div class="card" style="border-color: rgba(59, 130, 246, 0.4); background: #0c1222;">
+    <div id="driverSelectorCard" class="card" style="border-color: rgba(59, 130, 246, 0.4); background: #0c1222;">
       <div class="card-header" style="margin-bottom: 0.4rem;">
         <div class="card-title">
           <span>🚗</span>
@@ -866,23 +1051,22 @@
         <button class="pill-btn" id="pill-ALL_CLIENTS" onclick="focusDriver('ALL_CLIENTS')">📱 Phone</button>
       </div>
 
-      <!-- Dropdown Quick Selector -->
-      <div style="margin: 0.6rem 0; display: flex; gap: 0.5rem; align-items: center;">
-        <label style="font-size: 0.72rem; color: #cbd5e1; font-weight: 700; white-space: nowrap;">Or Select via
-          Dropdown:</label>
-        <select id="driverSelectDropdown" class="select-input" style="flex: 1;" onchange="focusDriver(this.value)">
-          <!-- Populated dynamically -->
-        </select>
-      </div>
-
-      <!-- Driver Cards Grid -->
-      <div class="fleet-card-container" id="fleetGrid">
-        <!-- Rendered dynamically by JavaScript -->
-      </div>
+      <details class="driver-more">
+        <summary>More drivers and database list</summary>
+        <div style="margin: 0.6rem 0; display: flex; gap: 0.5rem; align-items: center;">
+          <label for="driverSelectDropdown" style="font-size: 0.72rem; color: #cbd5e1; font-weight: 700; white-space: nowrap;">Select driver:</label>
+          <select id="driverSelectDropdown" class="select-input" style="flex: 1;" onchange="focusDriver(this.value)">
+            <!-- Populated dynamically -->
+          </select>
+        </div>
+        <div class="fleet-card-container" id="fleetGrid">
+          <!-- Rendered dynamically by JavaScript -->
+        </div>
+      </details>
     </div>
 
     <!-- 1. LIVE ACTIVE CONSIGNMENT & ORDER LIFECYCLE (ACCEPT / REJECT / DELIVER) -->
-    <div class="card" style="border-color: rgba(16, 185, 129, 0.4); background: #081a17;">
+    <div id="orderCard" class="card" style="border-color: rgba(16, 185, 129, 0.4); background: #081a17;">
       <div class="card-header" style="margin-bottom: 0.6rem;">
         <div class="card-title">
           <span>📦</span>
@@ -934,7 +1118,7 @@
     </div>
 
     <!-- 2. SPEEDOMETER DIAL & THROTTLE PUPPET -->
-    <div class="card">
+    <div id="speedCard" class="card">
       <div class="card-header">
         <div class="card-title">
           <span>⚡</span>
@@ -968,7 +1152,7 @@
     </div>
 
     <!-- 3. DRIVING INFRACTIONS & KINEMATICS -->
-    <div class="card">
+    <div id="drivingEventsCard" class="card">
       <div class="card-header">
         <div class="card-title">
           <span>🛑</span>
@@ -1013,7 +1197,7 @@
     </div>
 
     <!-- 4. 500M PROXIMITY & ROAD CONDITION RADAR -->
-    <div class="card" style="border-color: rgba(6, 182, 212, 0.4); background: #081524;">
+    <div id="radarCard" class="card" style="border-color: rgba(6, 182, 212, 0.4); background: #081524;">
       <div class="card-header">
         <div class="card-title">
           <span>📡</span>
@@ -1085,6 +1269,20 @@
             </div>
             <p style="font-size: 0.67rem; color: #94a3b8; margin: 2px 0 0 0;">500m ahead · 15 km/h Highway Bottleneck
             </p>
+          </div>
+        </button>
+
+        <button class="radar-btn" style="border-color: rgba(16, 185, 129, 0.35); background: rgba(16, 185, 129, 0.06);"
+          onclick="normalizeTrafficRules()">
+          <span style="font-size: 1.3rem;">🟢</span>
+          <div style="flex: 1;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <h4 style="font-size: 0.76rem; font-weight: 800; color: #34d399; margin: 0;">Normalize Traffic Rules</h4>
+              <span
+                style="font-size: 0.62rem; font-weight: 900; background: rgba(16, 185, 129, 0.2); color: #34d399; padding: 1px 5px; border-radius: 4px; border: 1px solid rgba(16, 185, 129, 0.4);">CLEAR
+                FLOW</span>
+            </div>
+            <p style="font-size: 0.67rem; color: #94a3b8; margin: 2px 0 0 0;">Clear 20 km/h cap · Restore normal 50 km/h &amp; zone rules</p>
           </div>
         </button>
 
@@ -1160,7 +1358,7 @@
     </div>
 
     <!-- 5. EMERGENCY SOS & COLLISION CRASH -->
-    <div class="card" style="border-color: rgba(239, 68, 68, 0.4); background: #1a0f12;">
+    <div id="emergencyCard" class="card" style="border-color: rgba(239, 68, 68, 0.4); background: #1a0f12;">
       <div class="card-header">
         <div class="card-title">
           <span>🚨</span>
@@ -1195,7 +1393,7 @@
     </div>
 
     <!-- 5. CELLULAR DEAD ZONE & OFFLINE BUFFER -->
-    <div class="card">
+    <div id="deadZoneCard" class="card">
       <div class="card-header">
         <div class="card-title">
           <span>📵</span>
@@ -1212,7 +1410,7 @@
     </div>
 
     <!-- 6. IN-CABIN SPOKEN VOICE (TTS) -->
-    <div class="card">
+    <div id="voiceCard" class="card">
       <div class="card-header">
         <div class="card-title">
           <span>🔊</span>
@@ -2252,6 +2450,33 @@
       dispatchRadarAlert(matched, selectedRadarDistance, false);
     }
 
+    function normalizeTrafficRules() {
+      playTone(580, 'sine', 0.12, 0.15);
+      showToast('Traffic Cleared • Normal 50 km/h & Zone Rules Restored', '🟢');
+      if (socket && socket.connected) {
+        socket.emit('set_traffic_condition', {
+          level: 'CLEAR',
+          speedLimit: 50,
+          delayMinutes: 0,
+          roadName: 'Main Corridor (Normalized)',
+          driverId: targetDriverId
+        });
+      }
+      const feed = document.getElementById('radarHazardFeed');
+      if (feed) {
+        const item = document.createElement('div');
+        item.style.padding = '3px 6px';
+        item.style.background = 'rgba(16, 185, 129, 0.12)';
+        item.style.borderLeft = '3px solid #10b981';
+        item.style.borderRadius = '3px';
+        item.style.color = '#fff';
+        item.style.fontSize = '0.68rem';
+        item.innerHTML = '<span style="color:#34d399; font-weight:800;">[' + new Date().toLocaleTimeString().split(' ')[0] + ']</span> <strong>🟢 Traffic Normalized</strong> · Normal speed &amp; zone rules active';
+        feed.prepend(item);
+        if (feed.children.length > 8) feed.removeChild(feed.lastChild);
+      }
+    }
+
     function dispatchRadarAlert(hazard, distanceMeters, isAuto) {
       const dist = distanceMeters || selectedRadarDistance || 500;
       const cleanMsg = (hazard.message || 'Caution: Approaching {hazard} in {dist} meters.')
@@ -2305,11 +2530,12 @@
 
         // 4. If traffic jam, update live traffic condition
         if (hazard.type === 'TRAFFIC_JAM') {
-          socket.emit('admin_set_traffic_condition', {
+          socket.emit('set_traffic_condition', {
             level: 'HEAVY',
             speedLimit: 15,
             delayMinutes: 15,
-            roadName: hazard.name
+            roadName: hazard.name,
+            driverId: targetDriverId
           });
         }
       }

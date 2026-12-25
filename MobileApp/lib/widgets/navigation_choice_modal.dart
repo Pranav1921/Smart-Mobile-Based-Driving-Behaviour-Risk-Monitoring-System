@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart' as url_launcher;
 import 'package:mobile_app/core/theme/neon_theme.dart';
 import 'package:mobile_app/core/theme/framer_motion.dart';
 import 'package:mobile_app/models/order_model.dart';
@@ -35,10 +34,10 @@ class _NavigationChoiceSheet extends StatelessWidget {
       decoration: BoxDecoration(
         color: NeonColors.background,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        border: Border.all(color: NeonColors.primaryGreen.withOpacity(0.3), width: 1.5),
+        border: Border.all(color: NeonColors.primaryGreen.withValues(alpha: 0.3), width: 1.5),
         boxShadow: [
           BoxShadow(
-            color: NeonColors.primaryGreen.withOpacity(0.12),
+            color: NeonColors.primaryGreen.withValues(alpha: 0.12),
             blurRadius: 30,
             spreadRadius: 2,
             offset: const Offset(0, -5),
@@ -56,7 +55,7 @@ class _NavigationChoiceSheet extends StatelessWidget {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: NeonColors.subtext.withOpacity(0.4),
+                color: NeonColors.subtext.withValues(alpha: 0.4),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -69,9 +68,9 @@ class _NavigationChoiceSheet extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: NeonColors.primaryGreen.withOpacity(0.15),
+                  color: NeonColors.primaryGreen.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: NeonColors.primaryGreen.withOpacity(0.4)),
+                  border: Border.all(color: NeonColors.primaryGreen.withValues(alpha: 0.4)),
                 ),
                 child: const Icon(Icons.navigation_rounded, color: NeonColors.primaryGreen, size: 22),
               ),
@@ -194,7 +193,7 @@ class _NavigationChoiceSheet extends StatelessWidget {
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFFE05252).withOpacity(0.35),
+                    color: const Color(0xFFE05252).withValues(alpha: 0.35),
                     blurRadius: 16,
                     offset: const Offset(0, 4),
                   ),
@@ -205,7 +204,7 @@ class _NavigationChoiceSheet extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.15),
+                      color: Colors.black.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: const Icon(Icons.map_rounded, color: Colors.white, size: 22),
@@ -228,7 +227,7 @@ class _NavigationChoiceSheet extends StatelessWidget {
                         Text(
                           "Integrated route, speed HUD & instant hazard alerts",
                           style: TextStyle(
-                            color: Colors.white.withOpacity(0.85),
+                            color: Colors.white.withValues(alpha: 0.85),
                             fontSize: 10.5,
                             fontWeight: FontWeight.w500,
                           ),
@@ -292,7 +291,7 @@ class _NavigationChoiceSheet extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF4285F4).withOpacity(0.15),
+                      color: const Color(0xFF4285F4).withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: const Icon(Icons.assistant_direction_rounded, color: Color(0xFF4285F4), size: 22),

@@ -45,8 +45,6 @@ class _ProfileSheetState extends State<ProfileSheet> {
   @override
   Widget build(BuildContext context) {
     final auth = Provider.of<AuthProvider>(context);
-    final trip = Provider.of<TripProvider>(context);
-    final theme = Provider.of<ThemeProvider>(context);
     final p = auth.profile;
 
     return Scaffold(
@@ -67,7 +65,7 @@ class _ProfileSheetState extends State<ProfileSheet> {
                   border: Border.all(color: HardwarePalette.matrixBorderLight, width: 1.2),
                   boxShadow: [
                     BoxShadow(
-                      color: HardwarePalette.isDark ? Colors.black.withOpacity(0.2) : Colors.black.withOpacity(0.04),
+                      color: HardwarePalette.isDark ? Colors.black.withValues(alpha: 0.2) : Colors.black.withValues(alpha: 0.04),
                       blurRadius: 10,
                       offset: const Offset(0, 4),
                     ),
@@ -258,7 +256,7 @@ class _ProfileSheetState extends State<ProfileSheet> {
                             Container(
                               padding: const EdgeInsets.all(6),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF25D366).withOpacity(0.12),
+                                color: const Color(0xFF25D366).withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: const Icon(Icons.family_restroom_rounded, color: Color(0xFF25D366), size: 16),
@@ -349,7 +347,7 @@ class _ProfileSheetState extends State<ProfileSheet> {
                           borderRadius: BorderRadius.circular(10),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF25D366).withOpacity(0.3),
+                              color: const Color(0xFF25D366).withValues(alpha: 0.3),
                               blurRadius: 8,
                               offset: const Offset(0, 3),
                             ),

@@ -26,7 +26,7 @@ class SensorRadarModal extends StatefulWidget {
 
 class _SensorRadarModalState extends State<SensorRadarModal> {
   final TextEditingController _ipController = TextEditingController(text: Esp32Service.defaultNodeIp);
-  final int _selectedTab = 0;
+  int _selectedTab = 0;
   bool _isBleScanning = false;
   BluetoothDevice? _connectingDevice;
 
@@ -60,7 +60,12 @@ class _SensorRadarModalState extends State<SensorRadarModal> {
   @override
   Widget build(BuildContext context) {
     final sensor = context.watch<SensorProvider>();
-    const isConnected = false;
+    final isPhoneSensorActive = sensor.isMonitoringActive &&
+        sensor.phoneAccelStatus == SensorDeviceStatus.healthy &&
+        sensor.phoneGyroStatus == SensorDeviceStatus.healthy;
+    final isEsp32Connected = FlutterBluePlus.connectedDevices.any(
+      (device) => device.platformName.contains('SmartDrive'),
+    );
 
     // Unified telemetry values regardless of source
     final double gx = sensor.gyroX;
@@ -164,7 +169,7 @@ class _SensorRadarModalState extends State<SensorRadarModal> {
                           boxShadow: _selectedTab == 0
                               ? [
                                   BoxShadow(
-                                    color: const Color(0xFF23201C).withOpacity(0.04),
+                                    color: const Color(0xFF23201C).withValues(alpha: 0.04),
                                     blurRadius: 4,
                                     offset: const Offset(0, 2),
                                   ),
@@ -194,7 +199,7 @@ class _SensorRadarModalState extends State<SensorRadarModal> {
                           boxShadow: _selectedTab == 1
                               ? [
                                   BoxShadow(
-                                    color: const Color(0xFF23201C).withOpacity(0.04),
+                                    color: const Color(0xFF23201C).withValues(alpha: 0.04),
                                     blurRadius: 4,
                                     offset: const Offset(0, 2),
                                   ),
@@ -213,7 +218,7 @@ class _SensorRadarModalState extends State<SensorRadarModal> {
                                 color: _selectedTab == 1 ? HardwarePalette.silkscreenDark : HardwarePalette.silkscreenSubtle,
                               ),
                             ),
-                            if (isConnected) ...[
+                            if (isPhoneSensorActive) ...[
                               const SizedBox(width: 5),
                               Container(
                                 width: 6,
@@ -238,8 +243,8 @@ class _SensorRadarModalState extends State<SensorRadarModal> {
           // Body Content
           Expanded(
             child: _selectedTab == 0
-                ? _buildTelemetryView(gx, gy, gz, degX, degY, degZ, totalAngular, ax, ay, az, totalG, vib, isConnected, sensor)
-                : _buildHardwareNodeView(sensor, isConnected),
+                ? _buildTelemetryView(gx, gy, gz, degX, degY, degZ, totalAngular, ax, ay, az, totalG, vib, isPhoneSensorActive, sensor)
+                : _buildHardwareNodeView(sensor, isEsp32Connected),
           ),
         ],
       ),
@@ -269,7 +274,7 @@ class _SensorRadarModalState extends State<SensorRadarModal> {
             border: Border.all(color: HardwarePalette.matrixBorderLight),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF23201C).withOpacity(0.03),
+                color: const Color(0xFF23201C).withValues(alpha: 0.03),
                 blurRadius: 6,
                 offset: const Offset(0, 2),
               ),
@@ -344,7 +349,7 @@ class _SensorRadarModalState extends State<SensorRadarModal> {
             border: Border.all(color: HardwarePalette.matrixBorderLight),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF23201C).withOpacity(0.03),
+                color: const Color(0xFF23201C).withValues(alpha: 0.03),
                 blurRadius: 6,
                 offset: const Offset(0, 2),
               ),
@@ -419,7 +424,7 @@ class _SensorRadarModalState extends State<SensorRadarModal> {
             border: Border.all(color: HardwarePalette.matrixBorderLight),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF23201C).withOpacity(0.03),
+                color: const Color(0xFF23201C).withValues(alpha: 0.03),
                 blurRadius: 6,
                 offset: const Offset(0, 2),
               ),
@@ -546,7 +551,7 @@ class _SensorRadarModalState extends State<SensorRadarModal> {
             ),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF23201C).withOpacity(0.03),
+                color: const Color(0xFF23201C).withValues(alpha: 0.03),
                 blurRadius: 6,
                 offset: const Offset(0, 2),
               ),
@@ -792,7 +797,7 @@ class _SensorRadarModalState extends State<SensorRadarModal> {
           border: Border.all(color: HardwarePalette.matrixBorderLight),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF23201C).withOpacity(0.02),
+              color: const Color(0xFF23201C).withValues(alpha: 0.02),
               blurRadius: 4,
               offset: const Offset(0, 2),
             ),
@@ -1026,7 +1031,7 @@ class _SensorRadarModalState extends State<SensorRadarModal> {
           decoration: BoxDecoration(
             color: statusBg,
             borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: statusColor.withOpacity(0.4)),
+            border: Border.all(color: statusColor.withValues(alpha: 0.4)),
           ),
           child: Text(
             statusLabel,

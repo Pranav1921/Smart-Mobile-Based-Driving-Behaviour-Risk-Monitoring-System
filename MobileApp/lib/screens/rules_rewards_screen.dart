@@ -73,7 +73,6 @@ class _RulesRewardsScreenState extends State<RulesRewardsScreen> with SingleTick
   Widget build(BuildContext context) {
     final trip = Provider.of<TripProvider>(context);
     final auth = Provider.of<AuthProvider>(context);
-    final themeProv = Provider.of<ThemeProvider>(context);
     final p = auth.profile;
     final rules = trip.currentCityRules;
 
@@ -107,9 +106,9 @@ class _RulesRewardsScreenState extends State<RulesRewardsScreen> with SingleTick
             margin: const EdgeInsets.only(right: 16, top: 12, bottom: 12),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: NeonColors.primaryGreen.withOpacity(0.12),
+              color: NeonColors.primaryGreen.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: NeonColors.primaryGreen.withOpacity(0.3)),
+              border: Border.all(color: NeonColors.primaryGreen.withValues(alpha: 0.3)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -200,7 +199,7 @@ class _RulesRewardsScreenState extends State<RulesRewardsScreen> with SingleTick
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: NeonColors.primaryGreen.withOpacity(0.12),
+                      color: NeonColors.primaryGreen.withValues(alpha: 0.12),
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(Icons.stars_rounded, color: NeonColors.primaryGreen, size: 20),
@@ -279,7 +278,7 @@ class _RulesRewardsScreenState extends State<RulesRewardsScreen> with SingleTick
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: NeonColors.primaryGreen.withOpacity(0.12),
+                      color: NeonColors.primaryGreen.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
@@ -342,7 +341,7 @@ class _RulesRewardsScreenState extends State<RulesRewardsScreen> with SingleTick
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: NeonColors.primaryGreen.withOpacity(0.12),
+                color: NeonColors.primaryGreen.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
@@ -362,18 +361,18 @@ class _RulesRewardsScreenState extends State<RulesRewardsScreen> with SingleTick
             gradient: LinearGradient(
               colors: [
                 NeonColors.card,
-                NeonColors.primaryGreen.withOpacity(0.10),
+                NeonColors.primaryGreen.withValues(alpha: 0.10),
               ],
             ),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: NeonColors.primaryGreen.withOpacity(0.4)),
+            border: Border.all(color: NeonColors.primaryGreen.withValues(alpha: 0.4)),
           ),
           child: Row(
             children: [
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: NeonColors.primaryGreen.withOpacity(0.15),
+                  color: NeonColors.primaryGreen.withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(Icons.stars_rounded, color: NeonColors.primaryGreen, size: 22),
@@ -521,7 +520,7 @@ class _RulesRewardsScreenState extends State<RulesRewardsScreen> with SingleTick
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: NeonColors.primaryGreen.withOpacity(0.12),
+                          color: NeonColors.primaryGreen.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
@@ -778,7 +777,7 @@ class _RulesRewardsScreenState extends State<RulesRewardsScreen> with SingleTick
                   color: NeonColors.surfaceMuted,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: canRedeemUpi ? NeonColors.primaryGreen.withOpacity(0.3) : NeonColors.border,
+                    color: canRedeemUpi ? NeonColors.primaryGreen.withValues(alpha: 0.3) : NeonColors.border,
                   ),
                 ),
                 child: Row(
@@ -786,7 +785,7 @@ class _RulesRewardsScreenState extends State<RulesRewardsScreen> with SingleTick
                     Container(
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
-                        color: canRedeemUpi ? NeonColors.primaryGreen.withOpacity(0.15) : NeonColors.surfaceMuted,
+                        color: canRedeemUpi ? NeonColors.primaryGreen.withValues(alpha: 0.15) : NeonColors.surfaceMuted,
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
@@ -961,7 +960,7 @@ class _RulesRewardsScreenState extends State<RulesRewardsScreen> with SingleTick
                 color: NeonColors.card,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: isReady ? NeonColors.primaryGreen.withOpacity(0.5) : NeonColors.border,
+                  color: isReady ? NeonColors.primaryGreen.withValues(alpha: 0.5) : NeonColors.border,
                 ),
               ),
               child: Column(
@@ -974,7 +973,7 @@ class _RulesRewardsScreenState extends State<RulesRewardsScreen> with SingleTick
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
                             color: isReady
-                                ? NeonColors.primaryGreen.withOpacity(0.12)
+                                ? NeonColors.primaryGreen.withValues(alpha: 0.12)
                                 : NeonColors.surfaceMuted,
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -1053,7 +1052,7 @@ class _RulesRewardsScreenState extends State<RulesRewardsScreen> with SingleTick
                       value: progress,
                       backgroundColor: NeonColors.surfaceMuted,
                       valueColor: AlwaysStoppedAnimation<Color>(
-                        isReady ? NeonColors.primaryGreen : NeonColors.primaryGreen.withOpacity(0.4),
+                        isReady ? NeonColors.primaryGreen : NeonColors.primaryGreen.withValues(alpha: 0.4),
                       ),
                       minHeight: 2.5,
                     ),
@@ -1081,7 +1080,7 @@ class _RulesRewardsScreenState extends State<RulesRewardsScreen> with SingleTick
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: NeonColors.primaryGreen.withOpacity(0.12),
+                color: NeonColors.primaryGreen.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
               child: Icon(_getIconData(item.icon), color: NeonColors.primaryGreen, size: 22),
@@ -1195,7 +1194,7 @@ class _RulesRewardsScreenState extends State<RulesRewardsScreen> with SingleTick
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: NeonColors.primaryGreen.withOpacity(0.12),
+                color: NeonColors.primaryGreen.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
               child: const Icon(Icons.celebration_rounded, color: NeonColors.primaryGreen, size: 36),
@@ -1277,7 +1276,7 @@ class _RulesRewardsScreenState extends State<RulesRewardsScreen> with SingleTick
                         margin: const EdgeInsets.symmetric(horizontal: 1.5),
                         width: (i % 3 == 0) ? 3.0 : ((i % 2 == 0) ? 1.5 : 2.0),
                         height: 28,
-                        color: NeonColors.subtext.withOpacity(0.5),
+                        color: NeonColors.subtext.withValues(alpha: 0.5),
                       ),
                     ),
                   ),
@@ -1340,7 +1339,7 @@ class _RulesRewardsScreenState extends State<RulesRewardsScreen> with SingleTick
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: NeonColors.primaryGreen.withOpacity(0.12),
+                    color: NeonColors.primaryGreen.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
@@ -1397,7 +1396,7 @@ class _RulesRewardsScreenState extends State<RulesRewardsScreen> with SingleTick
                           Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: NeonColors.primaryGreen.withOpacity(0.12),
+                              color: NeonColors.primaryGreen.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Icon(_getIconData(v.icon), color: NeonColors.primaryGreen, size: 18),
@@ -1480,16 +1479,16 @@ class _RulesRewardsScreenState extends State<RulesRewardsScreen> with SingleTick
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.08),
+          color: color.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: color.withOpacity(0.2)),
+          border: Border.all(color: color.withValues(alpha: 0.2)),
         ),
         child: Column(
           children: [
             Text(label, style: AppTypography.body(size: 9, color: color, weight: FontWeight.w700)),
             const SizedBox(height: 1),
             Text(value, style: AppTypography.display(size: 14, color: color, weight: FontWeight.w900)),
-            Text(unit, style: AppTypography.mono(size: 8, color: color.withOpacity(0.7))),
+            Text(unit, style: AppTypography.mono(size: 8, color: color.withValues(alpha: 0.7))),
           ],
         ),
       ),
@@ -1527,7 +1526,7 @@ class _RulesRewardsScreenState extends State<RulesRewardsScreen> with SingleTick
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
             decoration: BoxDecoration(
-              color: badgeColor.withOpacity(0.12),
+              color: badgeColor.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
@@ -1569,7 +1568,7 @@ class _RulesRewardsScreenState extends State<RulesRewardsScreen> with SingleTick
                     children: [
                       Container(
                         padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(color: NeonColors.primaryGreen.withOpacity(0.12), shape: BoxShape.circle),
+                        decoration: BoxDecoration(color: NeonColors.primaryGreen.withValues(alpha: 0.12), shape: BoxShape.circle),
                         child: const Icon(Icons.currency_rupee_rounded, color: NeonColors.primaryGreen, size: 20),
                       ),
                       const SizedBox(width: 10),
@@ -1578,7 +1577,7 @@ class _RulesRewardsScreenState extends State<RulesRewardsScreen> with SingleTick
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(color: NeonColors.primaryGreen.withOpacity(0.12), borderRadius: BorderRadius.circular(10)),
+                    decoration: BoxDecoration(color: NeonColors.primaryGreen.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
                     child: Text("${trip.totalClaimedPoints} pts", style: GoogleFonts.spaceGrotesk(color: NeonColors.primaryGreen, fontWeight: FontWeight.w800, fontSize: 12)),
                   ),
                 ],
@@ -1603,7 +1602,7 @@ class _RulesRewardsScreenState extends State<RulesRewardsScreen> with SingleTick
                         padding: const EdgeInsets.symmetric(vertical: 10),
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? NeonColors.primaryGreen.withOpacity(0.12)
+                              ? NeonColors.primaryGreen.withValues(alpha: 0.12)
                               : NeonColors.surfaceMuted,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
@@ -1615,7 +1614,7 @@ class _RulesRewardsScreenState extends State<RulesRewardsScreen> with SingleTick
                             Text(
                               "$pts pts",
                               style: GoogleFonts.spaceGrotesk(
-                                color: isAvailable ? NeonColors.text : NeonColors.subtext.withOpacity(0.5),
+                                color: isAvailable ? NeonColors.text : NeonColors.subtext.withValues(alpha: 0.5),
                                 fontSize: 11,
                                 fontWeight: FontWeight.w800,
                               ),
@@ -1624,7 +1623,7 @@ class _RulesRewardsScreenState extends State<RulesRewardsScreen> with SingleTick
                             Text(
                               "₹${(pts / 10).toInt()}",
                               style: GoogleFonts.outfit(
-                                color: isAvailable ? NeonColors.primaryGreen : NeonColors.subtext.withOpacity(0.5),
+                                color: isAvailable ? NeonColors.primaryGreen : NeonColors.subtext.withValues(alpha: 0.5),
                                 fontSize: 13,
                                 fontWeight: FontWeight.w900,
                               ),

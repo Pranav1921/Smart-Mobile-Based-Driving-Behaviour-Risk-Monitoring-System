@@ -3,10 +3,10 @@ import 'dart:io';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path/path.dart' as p;
 import '../models/driver_model.dart';
-import '../models/trip_model.dart';
 import '../models/order_model.dart';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import '../core/constants/app_urls.dart';
 import 'discovery_service.dart';
 
@@ -160,14 +160,14 @@ class ApiService {
 
     if (response == null) {
       lastErrorMessage = "Unable to connect to backend server. Please verify network/ADB reverse.";
-      print("[ApiService] Login rejected: Server unreachable.");
+      debugPrint("[ApiService] Login rejected: Server unreachable.");
       return null;
     }
 
     if (response['__isHttpError'] == true) {
       final msg = response['message']?.toString() ?? "Invalid Driver ID or Password";
       lastErrorMessage = msg;
-      print("[ApiService] Login rejected: $msg");
+      debugPrint("[ApiService] Login rejected: $msg");
       return null;
     }
 
@@ -436,12 +436,12 @@ class ApiService {
     dynamic event,
   }) async {
     final response = await _request("/events", method: "POST", body: {
-      if (tripId != null) "tripId": tripId,
+      "tripId": ?tripId,
       "eventType": eventType ?? "HARSH_BRAKING",
       "severity": severity ?? "MEDIUM",
       "latitude": latitude ?? 0.0,
       "longitude": longitude ?? 0.0,
-      if (sensorValues != null) "sensorValues": sensorValues,
+      "sensorValues": ?sensorValues,
     });
     return response != null;
   }
@@ -536,13 +536,13 @@ class ApiService {
         final responseBody = await response.transform(utf8.decoder).join();
 
         if (response.statusCode >= 200 && response.statusCode < 300) {
-          print("[ApiService] Media uploaded successfully: $fileName");
+          debugPrint("[ApiService] Media uploaded successfully: $fileName");
           return true;
         } else {
-          print("[ApiService] Media upload failed: ${response.statusCode} - $responseBody");
+          debugPrint("[ApiService] Media upload failed: ${response.statusCode} - $responseBody");
         }
       } catch (e) {
-        print("[ApiService] Media upload exception: $e");
+        debugPrint("[ApiService] Media upload exception: $e");
       }
     }
     return false;
@@ -561,7 +561,7 @@ class ApiService {
       });
       return response != null && response['status'] == 'success';
     } catch (e) {
-      print("[ApiService] updateDriverEmergencyContact exception: $e");
+      debugPrint("[ApiService] updateDriverEmergencyContact exception: $e");
       return false;
     }
   }

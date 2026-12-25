@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'api_service.dart';
 import 'voice_service.dart';
@@ -19,7 +20,7 @@ class SocketService {
   static void setCurrentDriver({String? id, String? name}) {
     if (id != null && id.trim().isNotEmpty) currentDriverId = id.trim();
     if (name != null && name.trim().isNotEmpty) currentDriverName = name.replaceAll(RegExp(r'\s+applicant$', caseSensitive: false), '').trim();
-    print('[SocketService] 👤 Current driver identity locked: ID=$currentDriverId, Name=$currentDriverName');
+    debugPrint('[SocketService] 👤 Current driver identity locked: ID=$currentDriverId, Name=$currentDriverName');
   }
 
   static bool isForCurrentDriver(dynamic data) {
@@ -146,7 +147,7 @@ class SocketService {
       String? token = await ApiService.getToken();
       token ??= "demo-driver-token-${DateTime.now().millisecondsSinceEpoch}";
       if (_connectedHost != newHost || !isConnected) {
-        print('[SocketService] 🔄 Host changed dynamically to $newHost. Re-establishing link...');
+        debugPrint('[SocketService] 🔄 Host changed dynamically to $newHost. Re-establishing link...');
         _connectToHost(newHost, token);
       }
     });
@@ -154,7 +155,7 @@ class SocketService {
     String? token = await ApiService.getToken();
     if (token == null || token.isEmpty) {
       token = "demo-driver-token-${DateTime.now().millisecondsSinceEpoch}";
-      print('[SocketService] ℹ️ Using demo auth token for driver socket handshake.');
+      debugPrint('[SocketService] ℹ️ Using demo auth token for driver socket handshake.');
     }
 
     String? targetHost;
@@ -167,7 +168,7 @@ class SocketService {
     }
 
     targetHost ??= AppUrls.socketUrl;
-    print('[SocketService] 🎯 Selected target backend host: $targetHost');
+    debugPrint('[SocketService] 🎯 Selected target backend host: $targetHost');
     ApiService.setCustomHost(targetHost);
     _connectToHost(targetHost, token);
   }
@@ -176,7 +177,7 @@ class SocketService {
     _socket?.dispose();
     _socket = null;
 
-    print('[SocketService] 🔌 Establishing Socket.IO connection to: $host');
+    debugPrint('[SocketService] 🔌 Establishing Socket.IO connection to: $host');
     connectionStatus = "Linking: $host";
 
     final socket = IO.io(
@@ -200,15 +201,15 @@ class SocketService {
       _connectedHost = host;
       _socket = socket;
       connectionStatus = "Connected ($host)";
-      print('[SocketService] ✅ LINK ESTABLISHED at $host (Socket ID: ${socket.id})');
+      debugPrint('[SocketService] ✅ LINK ESTABLISHED at $host (Socket ID: ${socket.id})');
 
       // Re-emit shift status immediately upon connection if active
       if (_lastShiftStatusPayload != null && _lastShiftStatusPayload!['status'] != 'offline') {
         _socket?.emit('shift_status', _lastShiftStatusPayload);
-        print('[SocketService] 🚀 Emitted pending shift status: ${_lastShiftStatusPayload!['status']}');
+        debugPrint('[SocketService] 🚀 Emitted pending shift status: ${_lastShiftStatusPayload!['status']}');
         if (_lastPendingGpsUpdate != null) {
           _socket?.emit('gps_update', _lastPendingGpsUpdate);
-          print('[SocketService] 🚀 Initial telemetry transmitted.');
+          debugPrint('[SocketService] 🚀 Initial telemetry transmitted.');
         }
       }
 
@@ -219,7 +220,7 @@ class SocketService {
         for (final sos in pendingSos) {
           _socket?.emit('driver_sos_alert', sos);
           _socket?.emit('sos_alert', sos);
-          print('[SocketService] 🚨 GHAT / DEAD ZONE RECONNECT: Emitted queued SOS alert: ${sos['reason']}');
+          debugPrint('[SocketService] 🚨 GHAT / DEAD ZONE RECONNECT: Emitted queued SOS alert: ${sos['reason']}');
         }
       }
 
@@ -231,7 +232,7 @@ class SocketService {
           _socket?.emit('crash_event', crash);
           _socket?.emit('crash_detected', crash);
           _socket?.emit('deadzone_impact_sync', crash);
-          print('[SocketService] 🚨 DEAD ZONE RECONNECT: Emitted queued crash impact: ${crash['reason']}');
+          debugPrint('[SocketService] 🚨 DEAD ZONE RECONNECT: Emitted queued crash impact: ${crash['reason']}');
         }
       }
 
@@ -241,7 +242,7 @@ class SocketService {
         _pendingBreakdownAlerts.clear();
         for (final alert in pendingAlerts) {
           _socket?.emit('roadside_breakdown_alert', alert);
-          print('[SocketService] 🚨 GHAT RECONNECT: Emitted queued roadside breakdown alert: ${alert['issueType']}');
+          debugPrint('[SocketService] 🚨 GHAT RECONNECT: Emitted queued roadside breakdown alert: ${alert['issueType']}');
         }
       }
 
@@ -256,12 +257,12 @@ class SocketService {
           'points': burstBatch,
           'syncedAt': DateTime.now().toUtc().toIso8601String(),
         });
-        print('[SocketService] ⚡ GHAT MODE: Burst synced ${burstBatch.length} buffered telemetry points to server!');
+        debugPrint('[SocketService] ⚡ GHAT MODE: Burst synced ${burstBatch.length} buffered telemetry points to server!');
       }
     });
 
     socket.onConnectError((err) {
-      print('[SocketService] ❌ Connection error on $host: $err');
+      debugPrint('[SocketService] ❌ Connection error on $host: $err');
       connectionStatus = "Link Error on $host";
       _consecutiveErrors++;
 
@@ -273,7 +274,7 @@ class SocketService {
     });
 
     socket.onDisconnect((_) {
-      print('[SocketService] 🔌 Link Severed from host');
+      debugPrint('[SocketService] 🔌 Link Severed from host');
       connectionStatus = "Disconnected";
       _connectedHost = null;
     });
@@ -285,13 +286,13 @@ class SocketService {
   static void _attemptAutoRecovery(String token) async {
     _isRediscovering = true;
     _consecutiveErrors = 0;
-    print('[SocketService] 🔍 Server unreachable on current IP. Sweeping subnets for updated IP...');
+    debugPrint('[SocketService] 🔍 Server unreachable on current IP. Sweeping subnets for updated IP...');
     connectionStatus = "Re-discovering backend server...";
 
     try {
       final newHost = await DiscoveryService.autoDiscoverHost(forceRefresh: true);
       if (newHost != null && (newHost != _connectedHost || !isConnected)) {
-        print('[SocketService] ✨ Found updated backend server at $newHost! Connecting...');
+        debugPrint('[SocketService] ✨ Found updated backend server at $newHost! Connecting...');
         _connectToHost(newHost, token);
       }
     } catch (_) {} finally {
@@ -313,7 +314,7 @@ class SocketService {
     socket.on('request_live_cam', (data) {
       if (!isForCurrentDriver(data)) return;
       final active = data is Map ? (data['active'] == true) : false;
-      print('[SocketService] 📹 Live camera requested: $active');
+      debugPrint('[SocketService] 📹 Live camera requested: $active');
       onLiveCamRequestCallback?.call(active);
     });
 
@@ -321,7 +322,7 @@ class SocketService {
       if (!isForCurrentDriver(data)) return;
       final msg = (data is Map ? (data['message'] ?? '') : data.toString()).toString();
       if (msg.isNotEmpty) {
-        print('[SocketService] 📩 Received Admin Message: $msg');
+        debugPrint('[SocketService] 📩 Received Admin Message: $msg');
         VoiceService.speak("Admin is asking: $msg");
         NotificationService.showSafetyAlert("ADMIN INQUIRY", "Admin is asking: $msg");
         SensorService.vibrate(duration: 600);
@@ -337,7 +338,7 @@ class SocketService {
 
     socket.on('job_assigned', (data) {
       if (!isForCurrentDriver(data)) return;
-      print('[SocketService] 📦 New job assigned from Admin: $data');
+      debugPrint('[SocketService] 📦 New job assigned from Admin: $data');
       if (data is Map<String, dynamic>) {
         onJobAssignedCallback?.call(data);
       } else if (data is Map) {
@@ -346,7 +347,7 @@ class SocketService {
     });
 
     socket.on('potholes_snapshot', (data) {
-      print('[SocketService] 🕳️ Received Potholes Snapshot: $data');
+      debugPrint('[SocketService] 🕳️ Received Potholes Snapshot: $data');
       if (data is List) {
         onPotholesSnapshotCallback?.call(data);
       }
@@ -354,7 +355,7 @@ class SocketService {
 
     socket.on('prompt_hazard_confirmation', (data) {
       if (!isForCurrentDriver(data)) return;
-      print('[SocketService] 🔔 Driver Hazard Confirmation Prompt received: $data');
+      debugPrint('[SocketService] 🔔 Driver Hazard Confirmation Prompt received: $data');
       if (data is Map<String, dynamic>) {
         onPromptHazardConfirmationCallback?.call(data);
       } else if (data is Map) {
@@ -363,7 +364,7 @@ class SocketService {
     });
 
     socket.on('pothole_broadcast' , (data) {
-      print('[SocketService] ⚠️ Received Pothole Hazard Broadcast: $data');
+      debugPrint('[SocketService] ⚠️ Received Pothole Hazard Broadcast: $data');
       if (data is Map<String, dynamic>) {
         onPotholeBroadcastCallback?.call(data);
       } else if (data is Map) {
@@ -372,7 +373,7 @@ class SocketService {
     });
 
     socket.on('blind_curve_warning', (data) {
-      print('[SocketService] ⚠️ Blind Curve V2V Warning received: $data');
+      debugPrint('[SocketService] ⚠️ Blind Curve V2V Warning received: $data');
       if (data is Map<String, dynamic>) {
         onBlindCurveWarningCallback?.call(data);
       } else if (data is Map) {
@@ -382,7 +383,7 @@ class SocketService {
 
     socket.on('admin_voice_broadcast', (data) {
       if (!isForCurrentDriver(data)) return;
-      print('[SocketService] 📢 Received Admin Voice Broadcast: $data');
+      debugPrint('[SocketService] 📢 Received Admin Voice Broadcast: $data');
       if (data is Map<String, dynamic>) {
         onVoiceBroadcastCallback?.call(data);
       } else if (data is Map) {
@@ -391,14 +392,14 @@ class SocketService {
     });
 
     socket.on('geofences_sync', (data) {
-      print('[SocketService] 🌐 Received Dynamic Geofences Sync: $data');
+      debugPrint('[SocketService] 🌐 Received Dynamic Geofences Sync: $data');
       if (data is List) {
         onGeofencesSyncCallback?.call(data);
       }
     });
 
     socket.on('geofence_updated', (data) {
-      print('[SocketService] 🌐 Dynamic Geofence updated: $data');
+      debugPrint('[SocketService] 🌐 Dynamic Geofence updated: $data');
       if (data is Map) {
         final list = data['allGeofences'] ?? data['all'];
         if (list is List) {
@@ -409,7 +410,7 @@ class SocketService {
 
     socket.on('rule_violation_alert', (data) {
       if (!isForCurrentDriver(data)) return;
-      print('[SocketService] 🛑 Driving violation alert received: $data');
+      debugPrint('[SocketService] 🛑 Driving violation alert received: $data');
       if (data is Map) {
         final map = Map<String, dynamic>.from(data);
         final title = map['ruleTitle'] ?? map['ruleType'] ?? 'Driving Violation';
@@ -444,7 +445,7 @@ class SocketService {
     });
 
     socket.on('traffic_condition_update', (data) {
-      print('[SocketService] 🚦 Live Traffic Condition Update received: $data');
+      debugPrint('[SocketService] 🚦 Live Traffic Condition Update received: $data');
       if (data is Map) {
         final map = Map<String, dynamic>.from(data);
         final level = (map['level'] ?? map['trafficLevel'] ?? 'MODERATE').toString().toUpperCase();
@@ -477,14 +478,14 @@ class SocketService {
     });
 
     socket.on('traffic_snapshot', (data) {
-      print('[SocketService] 🚦 Received Traffic Corridors Snapshot: $data');
+      debugPrint('[SocketService] 🚦 Received Traffic Corridors Snapshot: $data');
       if (data is List) {
         onTrafficSnapshotCallback?.call(data);
       }
     });
 
     socket.on('v2v_proximity_message', (data) {
-      print('[SocketService] 🚗 V2V Proximity Alert: $data');
+      debugPrint('[SocketService] 🚗 V2V Proximity Alert: $data');
       if (data is Map<String, dynamic>) {
         onV2VProximityMessageCallback?.call(data);
       } else if (data is Map) {
@@ -499,7 +500,7 @@ class SocketService {
     });
 
     socket.on('cross_delivery_available', (data) {
-      print('[SocketService] 🤝 Cross-Delivery Available: $data');
+      debugPrint('[SocketService] 🤝 Cross-Delivery Available: $data');
       if (data is Map<String, dynamic>) {
         onCrossDeliveryAvailableCallback?.call(data);
       } else if (data is Map) {
@@ -508,7 +509,7 @@ class SocketService {
     });
 
     socket.on('cross_delivery_credited_30', (data) {
-      print('[SocketService] 💰 Cross-Delivery 30% Base Credited: $data');
+      debugPrint('[SocketService] 💰 Cross-Delivery 30% Base Credited: $data');
       if (data is Map<String, dynamic>) {
         onCrossDeliveryCredited30Callback?.call(data);
       } else if (data is Map) {
@@ -517,7 +518,7 @@ class SocketService {
     });
 
     socket.on('cross_delivery_assigned_70', (data) {
-      print('[SocketService] 📦 Cross-Delivery Assigned (70% Payout): $data');
+      debugPrint('[SocketService] 📦 Cross-Delivery Assigned (70% Payout): $data');
       if (data is Map<String, dynamic>) {
         onCrossDeliveryAssigned70Callback?.call(data);
       } else if (data is Map) {
@@ -534,7 +535,7 @@ class SocketService {
     });
 
     socket.on('emergency_nearby_driver_alert', (data) {
-      print('[SocketService] 🚨 Received Nearby Driver Emergency Alert: $data');
+      debugPrint('[SocketService] 🚨 Received Nearby Driver Emergency Alert: $data');
       if (data is Map<String, dynamic>) {
         onEmergencyNearbyDriverAlertCallback?.call(data);
       } else if (data is Map) {
@@ -551,7 +552,7 @@ class SocketService {
     });
 
     socket.on('partnership_relay_assigned', (data) {
-      print('[SocketService] 🤝 Partnership Relay Assigned (70% Bounty): $data');
+      debugPrint('[SocketService] 🤝 Partnership Relay Assigned (70% Bounty): $data');
       if (data is Map<String, dynamic>) {
         onPartnershipRelayAssignedCallback?.call(data);
       } else if (data is Map) {
@@ -560,7 +561,7 @@ class SocketService {
     });
 
     socket.on('partnership_relay_initiated', (data) {
-      print('[SocketService] 🤝 Partnership Relay Initiated (30% Credit): $data');
+      debugPrint('[SocketService] 🤝 Partnership Relay Initiated (30% Credit): $data');
       if (data is Map<String, dynamic>) {
         onPartnershipRelayInitiatedCallback?.call(data);
       } else if (data is Map) {
@@ -569,7 +570,7 @@ class SocketService {
     });
 
     socket.on('driver_account_terminated', (data) {
-      print('[SocketService] ⛔ DRIVER ACCOUNT TERMINATED RECEIVED: $data');
+      debugPrint('[SocketService] ⛔ DRIVER ACCOUNT TERMINATED RECEIVED: $data');
       if (data is Map<String, dynamic>) {
         onDriverAccountTerminatedCallback?.call(data);
       } else if (data is Map) {
@@ -580,7 +581,7 @@ class SocketService {
     });
 
     socket.onDisconnect((_) {
-       print('[SocketService] 🔌 Link Severed from host');
+       debugPrint('[SocketService] 🔌 Link Severed from host');
        connectionStatus = "Disconnected";
     });
   }
@@ -699,7 +700,7 @@ class SocketService {
 
     if (_socket == null || !_socket!.connected || _manualDeadZoneActive) {
       _pendingCrashAlerts.add(payload);
-      print('[SocketService] 📦 DEAD ZONE: Stored severe collision impact event offline (total buffered: ${_pendingCrashAlerts.length})');
+      debugPrint('[SocketService] 📦 DEAD ZONE: Stored severe collision impact event offline (total buffered: ${_pendingCrashAlerts.length})');
       return;
     }
 
@@ -983,21 +984,21 @@ class SocketService {
       'regionId': 'puttur_taluk',
       'status': 'emergency',
       'timestamp': DateTime.now().millisecondsSinceEpoch,
-      if (orderId != null) 'orderId': orderId,
-      if (hasActiveOrder != null) 'hasActiveOrder': hasActiveOrder,
-      if (dropAddress != null) 'dropAddress': dropAddress,
-      if (pickupAddress != null) 'pickupAddress': pickupAddress,
-      if (dropLat != null) 'dropLat': dropLat,
-      if (dropLng != null) 'dropLng': dropLng,
-      if (packageItems != null) 'packageItems': packageItems,
-      if (totalAmount != null) 'totalAmount': totalAmount,
+      'orderId': ?orderId,
+      'hasActiveOrder': ?hasActiveOrder,
+      'dropAddress': ?dropAddress,
+      'pickupAddress': ?pickupAddress,
+      'dropLat': ?dropLat,
+      'dropLng': ?dropLng,
+      'packageItems': ?packageItems,
+      'totalAmount': ?totalAmount,
     };
     if (_socket != null && _socket!.connected) {
       _socket?.emit('roadside_breakdown_alert', payload);
-      print('[SocketService] 🚨 Roadside breakdown alert emitted live: $issueType');
+      debugPrint('[SocketService] 🚨 Roadside breakdown alert emitted live: $issueType');
     } else {
       _pendingBreakdownAlerts.add(payload);
-      print('[SocketService] 🚨 Roadside breakdown alert queued for offline sync (Ghat Mode): $issueType');
+      debugPrint('[SocketService] 🚨 Roadside breakdown alert queued for offline sync (Ghat Mode): $issueType');
     }
   }
 
@@ -1032,10 +1033,10 @@ class SocketService {
     if (_socket != null && _socket!.connected) {
       _socket?.emit('driver_sos_alert', payload);
       _socket?.emit('sos_alert', payload);
-      print('[SocketService] 🚨 Driver SOS Panic alert emitted live: ${payload['reason']}');
+      debugPrint('[SocketService] 🚨 Driver SOS Panic alert emitted live: ${payload['reason']}');
     } else {
       _pendingSosAlerts.add(payload);
-      print('[SocketService] 🚨 Driver SOS Panic alert queued for offline sync (Dead Zone Mode): ${payload['reason']}');
+      debugPrint('[SocketService] 🚨 Driver SOS Panic alert queued for offline sync (Dead Zone Mode): ${payload['reason']}');
     }
   }
 
@@ -1056,7 +1057,7 @@ class SocketService {
         _socket?.emit('crash_event', crash);
         _socket?.emit('crash_detected', crash);
         _socket?.emit('deadzone_impact_sync', crash);
-        print('[SocketService] 🚨 DEAD ZONE MANUAL SYNC: Emitted queued crash impact: ${crash['reason']}');
+        debugPrint('[SocketService] 🚨 DEAD ZONE MANUAL SYNC: Emitted queued crash impact: ${crash['reason']}');
       }
     }
     if (_pendingBreakdownAlerts.isNotEmpty) {
@@ -1076,7 +1077,7 @@ class SocketService {
         'points': burstBatch,
         'syncedAt': DateTime.now().toUtc().toIso8601String(),
       });
-      print('[SocketService] ⚡ GHAT MODE: Manually burst-synced ${burstBatch.length} buffered points!');
+      debugPrint('[SocketService] ⚡ GHAT MODE: Manually burst-synced ${burstBatch.length} buffered points!');
     }
   }
 
@@ -1096,7 +1097,7 @@ class SocketService {
     if (_socket != null && _socket!.connected) {
       _socket?.emit('locked_dashcam_evidence', payload);
     }
-    print('[SocketService] 📹 Locked dashcam evidence emitted: ${frames.length} frames');
+    debugPrint('[SocketService] 📹 Locked dashcam evidence emitted: ${frames.length} frames');
   }
 
   static void emitTripAnalysis(Map<String, dynamic> data) {

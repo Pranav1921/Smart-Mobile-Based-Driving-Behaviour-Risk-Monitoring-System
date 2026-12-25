@@ -36,9 +36,9 @@ class _EarningsScreenState extends State<EarningsScreen> {
             margin: const EdgeInsets.only(right: 16),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: NeonColors.primaryGreen.withOpacity(0.12),
+              color: NeonColors.primaryGreen.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: NeonColors.primaryGreen.withOpacity(0.3)),
+              border: Border.all(color: NeonColors.primaryGreen.withValues(alpha: 0.3)),
             ),
             child: Row(
               children: [
@@ -98,10 +98,10 @@ class _EarningsScreenState extends State<EarningsScreen> {
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: NeonColors.primaryGreen.withOpacity(0.3), width: 1.2),
+        border: Border.all(color: NeonColors.primaryGreen.withValues(alpha: 0.3), width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.25),
+            color: Colors.black.withValues(alpha: 0.25),
             blurRadius: 16,
             offset: const Offset(0, 4),
           ),
@@ -125,7 +125,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: NeonColors.primaryGreen.withOpacity(0.15),
+                          color: NeonColors.primaryGreen.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
@@ -140,9 +140,9 @@ class _EarningsScreenState extends State<EarningsScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: NeonColors.primaryGreen.withOpacity(0.12),
+                  color: NeonColors.primaryGreen.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: NeonColors.primaryGreen.withOpacity(0.3)),
+                  border: Border.all(color: NeonColors.primaryGreen.withValues(alpha: 0.3)),
                 ),
                 child: const Icon(Icons.analytics_rounded, color: NeonColors.primaryGreen, size: 28),
               ),
@@ -225,14 +225,14 @@ class _EarningsScreenState extends State<EarningsScreen> {
                         height: barHeight,
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
-                            colors: [col.withOpacity(isSelected ? 0.9 : 0.6), col],
+                            colors: [col.withValues(alpha: isSelected ? 0.9 : 0.6), col],
                             begin: Alignment.bottomCenter,
                             end: Alignment.topCenter,
                           ),
                           borderRadius: BorderRadius.circular(10),
                           border: isSelected ? Border.all(color: Colors.white, width: 1.5) : null,
                           boxShadow: isSelected
-                              ? [BoxShadow(color: col.withOpacity(0.4), blurRadius: 10, offset: const Offset(0, 2))]
+                              ? [BoxShadow(color: col.withValues(alpha: 0.4), blurRadius: 10, offset: const Offset(0, 2))]
                               : null,
                         ),
                       ),
@@ -303,7 +303,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
           borderRadius: BorderRadius.circular(6),
           child: Stack(
             children: [
-              Container(height: 7, color: Colors.white.withOpacity(0.06)),
+              Container(height: 7, color: Colors.white.withValues(alpha: 0.06)),
               FractionallySizedBox(
                 widthFactor: (pct / 100).clamp(0.0, 1.0),
                 child: Container(
@@ -328,7 +328,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
         color: NeonColors.card,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: totalBroken > 0 ? const Color(0xFFEF4444).withOpacity(0.3) : const Color(0xFF10B981).withOpacity(0.3),
+          color: totalBroken > 0 ? const Color(0xFFEF4444).withValues(alpha: 0.3) : const Color(0xFF10B981).withValues(alpha: 0.3),
         ),
       ),
       child: Column(
@@ -341,7 +341,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: (totalBroken > 0 ? const Color(0xFFEF4444) : const Color(0xFF10B981)).withOpacity(0.15),
+                  color: (totalBroken > 0 ? const Color(0xFFEF4444) : const Color(0xFF10B981)).withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -364,9 +364,9 @@ class _EarningsScreenState extends State<EarningsScreen> {
               return Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                 decoration: BoxDecoration(
-                  color: isZero ? Colors.white.withOpacity(0.03) : const Color(0xFFEF4444).withOpacity(0.12),
+                  color: isZero ? Colors.white.withValues(alpha: 0.03) : const Color(0xFFEF4444).withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: isZero ? Colors.white10 : const Color(0xFFEF4444).withOpacity(0.3)),
+                  border: Border.all(color: isZero ? Colors.white10 : const Color(0xFFEF4444).withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -479,7 +479,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF10B981).withOpacity(0.12),
+                    color: const Color(0xFF10B981).withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Icon(Icons.check_circle_outline_rounded, color: Color(0xFF10B981), size: 18),

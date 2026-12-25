@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../routes/app_routes.dart';
-import '../core/theme/hardware_theme.dart';
 import '../services/haptic_service.dart';
 
 class IntroOnboardingScreen extends StatefulWidget {

@@ -1,1 +1,1 @@
-/// Service for API communication with backend servers.
+// Service for API communication with backend servers.

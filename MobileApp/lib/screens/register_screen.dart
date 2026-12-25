@@ -31,7 +31,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   // Vehicle & License
   String _vehicleType = "Scooty";
   final _licenseNumberCtrl = TextEditingController(text: "KA1920210001234");
-  String _selectedHub = "Puttur Hub";
 
   // Emergency Guardian
   String _emergencyRelationship = "Parent";

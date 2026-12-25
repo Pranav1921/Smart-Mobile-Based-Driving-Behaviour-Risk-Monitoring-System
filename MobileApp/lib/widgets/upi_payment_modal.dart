@@ -55,7 +55,7 @@ class _UpiPaymentModalState extends State<UpiPaymentModal> {
   late TextEditingController _amountController;
   final TextEditingController _noteController = TextEditingController();
   late PaymentCategory _selectedCategory;
-  String _selectedAccount = "State Bank of India (****4821)";
+  final String _selectedAccount = "State Bank of India (****4821)";
   String _pinCode = "";
   bool _isProcessing = false;
   PaymentTransaction? _completedTxn;
@@ -97,6 +97,7 @@ class _UpiPaymentModalState extends State<UpiPaymentModal> {
       note: note,
       context: context,
     );
+    if (!mounted) return;
 
     if (success) {
       final tripProv = Provider.of<TripProvider>(context, listen: false);
@@ -109,6 +110,7 @@ class _UpiPaymentModalState extends State<UpiPaymentModal> {
         notes: note,
         paymentMethod: "External UPI App (GPay/PhonePe/Paytm)",
       );
+      if (!mounted) return;
       _confettiController.play();
       if (mounted) {
         setState(() {
@@ -163,6 +165,7 @@ class _UpiPaymentModalState extends State<UpiPaymentModal> {
     HapticService.heavyImpact();
 
     await Future.delayed(const Duration(milliseconds: 1100));
+    if (!mounted) return;
 
     final tripProv = Provider.of<TripProvider>(context, listen: false);
     final double amount = double.tryParse(_amountController.text.trim()) ?? widget.defaultAmount;
@@ -177,6 +180,7 @@ class _UpiPaymentModalState extends State<UpiPaymentModal> {
       notes: note.isNotEmpty ? note : null,
       paymentMethod: _selectedAccount,
     );
+    if (!mounted) return;
 
     _confettiController.play();
     if (mounted) {
@@ -239,7 +243,7 @@ class _UpiPaymentModalState extends State<UpiPaymentModal> {
           child: Container(
             width: 40,
             height: 4,
-            decoration: BoxDecoration(color: const Color(0xFF8C827A).withOpacity(0.4), borderRadius: BorderRadius.circular(2)),
+            decoration: BoxDecoration(color: const Color(0xFF8C827A).withValues(alpha: 0.4), borderRadius: BorderRadius.circular(2)),
           ),
         ),
         const SizedBox(height: 16),
@@ -253,7 +257,7 @@ class _UpiPaymentModalState extends State<UpiPaymentModal> {
             border: Border.all(color: HardwarePalette.matrixBorderLight),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF23201C).withOpacity(0.03),
+                color: const Color(0xFF23201C).withValues(alpha: 0.03),
                 blurRadius: 6,
                 offset: const Offset(0, 2),
               ),
@@ -603,7 +607,7 @@ class _UpiPaymentModalState extends State<UpiPaymentModal> {
                   boxShadow: isFilled
                       ? [
                           BoxShadow(
-                            color: const Color(0xFF059669).withOpacity(0.4),
+                            color: const Color(0xFF059669).withValues(alpha: 0.4),
                             blurRadius: 10,
                           ),
                         ]
@@ -731,12 +735,12 @@ class _UpiPaymentModalState extends State<UpiPaymentModal> {
           width: 64,
           height: 64,
           decoration: BoxDecoration(
-            color: HardwarePalette.signalEmerald.withOpacity(0.15),
+            color: HardwarePalette.signalEmerald.withValues(alpha: 0.15),
             shape: BoxShape.circle,
             border: Border.all(color: HardwarePalette.signalEmerald, width: 2),
             boxShadow: [
               BoxShadow(
-                color: HardwarePalette.signalEmerald.withOpacity(0.3),
+                color: HardwarePalette.signalEmerald.withValues(alpha: 0.3),
                 blurRadius: 20,
               ),
             ],

@@ -65,8 +65,6 @@ class _AlertsScreenState extends State<AlertsScreen> with SingleTickerProviderSt
 
   @override
   Widget build(BuildContext context) {
-    final sensor = Provider.of<SensorProvider>(context, listen: false);
-
     return Scaffold(
       backgroundColor: HardwarePalette.obsidianChassis,
       appBar: PreferredSize(
@@ -340,27 +338,6 @@ class _AlertsScreenState extends State<AlertsScreen> with SingleTickerProviderSt
     );
   }
 
-  Widget _testBtn(String title, VoidCallback onTap, Color color) {
-    return MechanicalPressable(
-      onTap: () {
-        SoundEffectService.playNotchTick();
-        onTap();
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        decoration: HardwareDeco.stampedCard(
-          backgroundColor: HardwarePalette.moduleCard,
-          borderColor: color.withValues(alpha: 0.4),
-          radius: 2,
-        ),
-        child: Text(
-          title,
-          style: HardwareTypography.jetBrainsLabel(color: color, fontSize: 9.0),
-        ),
-      ),
-    );
-  }
-
   Widget _telemetryTile(String label, String val, IconData icon, Color color, [String? source]) {
     return Expanded(
       child: Container(
@@ -389,7 +366,7 @@ class _AlertsScreenState extends State<AlertsScreen> with SingleTickerProviderSt
               const SizedBox(height: 2),
               Text(
                 source,
-                style: HardwareTypography.jetBrainsLabel(color: color.withOpacity(0.8), fontSize: 7.0),
+                style: HardwareTypography.jetBrainsLabel(color: color.withValues(alpha: 0.8), fontSize: 7.0),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),

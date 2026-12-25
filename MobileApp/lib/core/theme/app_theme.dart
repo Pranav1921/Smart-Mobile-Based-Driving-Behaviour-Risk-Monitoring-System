@@ -76,7 +76,7 @@ class AppTheme {
         color: card,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          side: BorderSide(color: txt.withOpacity(0.06), width: 1),
+          side: BorderSide(color: txt.withValues(alpha: 0.06), width: 1),
           borderRadius: BorderRadius.circular(20),
         ),
       ),
@@ -103,11 +103,11 @@ class AppTheme {
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: txt.withOpacity(0.1)),
+          borderSide: BorderSide(color: txt.withValues(alpha: 0.1)),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: txt.withOpacity(0.1)),
+          borderSide: BorderSide(color: txt.withValues(alpha: 0.1)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),

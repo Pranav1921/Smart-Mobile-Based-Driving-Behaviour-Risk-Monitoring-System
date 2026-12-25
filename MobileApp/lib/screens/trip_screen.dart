@@ -91,7 +91,7 @@ class _TripScreenState extends State<TripScreen> {
                     point: currentPos,
                     radius: 35,
                     useRadiusInMeter: true,
-                    color: const Color(0xFFFF5722).withOpacity(0.20),
+                    color: const Color(0xFFFF5722).withValues(alpha: 0.20),
                     borderColor: const Color(0xFFFF5722),
                     borderStrokeWidth: 1.5,
                   ),
@@ -100,10 +100,10 @@ class _TripScreenState extends State<TripScreen> {
                     radius: 400,
                     useRadiusInMeter: true,
                     color: z.type == 'school'
-                        ? const Color(0xFF38BDF8).withOpacity(0.18)
+                        ? const Color(0xFF38BDF8).withValues(alpha: 0.18)
                         : (z.type == 'traffic'
-                            ? const Color(0xFFEF4444).withOpacity(0.18)
-                            : const Color(0xFFF59E0B).withOpacity(0.18)),
+                            ? const Color(0xFFEF4444).withValues(alpha: 0.18)
+                            : const Color(0xFFF59E0B).withValues(alpha: 0.18)),
                     borderColor: z.type == 'school'
                         ? const Color(0xFF38BDF8)
                         : (z.type == 'traffic' ? const Color(0xFFEF4444) : const Color(0xFFF59E0B)),
@@ -115,15 +115,15 @@ class _TripScreenState extends State<TripScreen> {
                       point: LatLng(pot.lat, pot.lng),
                       radius: 120,
                       useRadiusInMeter: true,
-                      color: Colors.red.withOpacity(0.20 * pot.intensity),
-                      borderColor: Colors.redAccent.withOpacity(0.4),
+                      color: Colors.red.withValues(alpha: 0.20 * pot.intensity),
+                      borderColor: Colors.redAccent.withValues(alpha: 0.4),
                       borderStrokeWidth: 1,
                     ),
                     CircleMarker(
                       point: LatLng(pot.lat, pot.lng),
                       radius: 45,
                       useRadiusInMeter: true,
-                      color: Colors.orange.withOpacity(0.45 * pot.intensity),
+                      color: Colors.orange.withValues(alpha: 0.45 * pot.intensity),
                       borderColor: Colors.orangeAccent,
                       borderStrokeWidth: 1.5,
                     ),
@@ -136,7 +136,7 @@ class _TripScreenState extends State<TripScreen> {
                   polylines: [
                     Polyline(
                       points: trip.routeCoordinates.map<LatLng>((c) => LatLng(c[0], c[1])).toList(),
-                      color: const Color(0xFFFF5722).withOpacity(0.35),
+                      color: const Color(0xFFFF5722).withValues(alpha: 0.35),
                       strokeWidth: 8,
                     ),
                     Polyline(
@@ -196,7 +196,7 @@ class _TripScreenState extends State<TripScreen> {
                         border: Border.all(color: Colors.white, width: 2),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.2),
+                            color: Colors.black.withValues(alpha: 0.2),
                             blurRadius: 4,
                           ),
                         ],
@@ -216,7 +216,7 @@ class _TripScreenState extends State<TripScreen> {
                         border: Border.all(color: Colors.white, width: 2),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.red.withOpacity(0.4),
+                            color: Colors.red.withValues(alpha: 0.4),
                             blurRadius: 6,
                             offset: const Offset(0, 2),
                           ),
@@ -242,7 +242,7 @@ class _TripScreenState extends State<TripScreen> {
                         border: Border.all(color: Colors.white, width: 2),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.25),
+                            color: Colors.black.withValues(alpha: 0.25),
                             blurRadius: 4,
                             offset: const Offset(0, 2),
                           ),
@@ -262,7 +262,7 @@ class _TripScreenState extends State<TripScreen> {
                         border: Border.all(color: Colors.white, width: 2),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.25),
+                            color: Colors.black.withValues(alpha: 0.25),
                             blurRadius: 4,
                             offset: const Offset(0, 2),
                           ),
@@ -282,7 +282,7 @@ class _TripScreenState extends State<TripScreen> {
                         border: Border.all(color: Colors.white, width: 2),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.25),
+                            color: Colors.black.withValues(alpha: 0.25),
                             blurRadius: 4,
                             offset: const Offset(0, 2),
                           ),
@@ -321,7 +321,7 @@ class _TripScreenState extends State<TripScreen> {
                         border: Border.all(color: HardwarePalette.matrixBorderLight, width: 1.2),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFF23201C).withOpacity(0.04),
+                            color: const Color(0xFF23201C).withValues(alpha: 0.04),
                             blurRadius: 8,
                             offset: const Offset(0, 2),
                           ),
@@ -342,7 +342,7 @@ class _TripScreenState extends State<TripScreen> {
                       border: Border.all(color: HardwarePalette.matrixBorderLight, width: 1.2),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF23201C).withOpacity(0.04),
+                          color: const Color(0xFF23201C).withValues(alpha: 0.04),
                           blurRadius: 8,
                           offset: const Offset(0, 2),
                         ),
@@ -395,7 +395,7 @@ class _TripScreenState extends State<TripScreen> {
                       border: Border.all(color: const Color(0xFF38BDF8), width: 1.2),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF38BDF8).withOpacity(0.15),
+                          color: const Color(0xFF38BDF8).withValues(alpha: 0.15),
                           blurRadius: 8,
                           offset: const Offset(0, 2),
                         ),
@@ -417,7 +417,7 @@ class _TripScreenState extends State<TripScreen> {
                       border: Border.all(color: Colors.white, width: 1.2),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.red.withOpacity(0.35),
+                          color: Colors.red.withValues(alpha: 0.35),
                           blurRadius: 8,
                           offset: const Offset(0, 2),
                         ),
@@ -446,7 +446,7 @@ class _TripScreenState extends State<TripScreen> {
                     border: Border.all(color: const Color(0xFF38BDF8), width: 1.2),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.35),
+                        color: Colors.black.withValues(alpha: 0.35),
                         blurRadius: 8,
                         offset: const Offset(0, 3),
                       ),
@@ -479,7 +479,7 @@ class _TripScreenState extends State<TripScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF38BDF8).withOpacity(0.2),
+                          color: const Color(0xFF38BDF8).withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
@@ -521,7 +521,7 @@ class _TripScreenState extends State<TripScreen> {
                   border: Border.all(color: Colors.white, width: 1.5),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.purple.withOpacity(0.5),
+                      color: Colors.purple.withValues(alpha: 0.5),
                       blurRadius: 12,
                       offset: const Offset(0, 4),
                     ),
@@ -558,7 +558,7 @@ class _TripScreenState extends State<TripScreen> {
                   border: Border.all(color: const Color(0xFF38BDF8), width: 1.2),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.3),
+                      color: Colors.black.withValues(alpha: 0.3),
                       blurRadius: 8,
                       offset: const Offset(0, 3),
                     ),
@@ -597,7 +597,7 @@ class _TripScreenState extends State<TripScreen> {
                   border: Border.all(color: Colors.white, width: 1.5),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.red.withOpacity(0.4),
+                      color: Colors.red.withValues(alpha: 0.4),
                       blurRadius: 10,
                       offset: const Offset(0, 3),
                     ),
@@ -633,7 +633,7 @@ class _TripScreenState extends State<TripScreen> {
                   borderRadius: BorderRadius.circular(12),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.15),
+                      color: Colors.black.withValues(alpha: 0.15),
                       blurRadius: 6,
                       offset: const Offset(0, 2),
                     ),
@@ -666,8 +666,8 @@ class _TripScreenState extends State<TripScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(
                   color: trip.trafficLevel == 'HEAVY'
-                      ? const Color(0xFF7F1D1D).withOpacity(0.92)
-                      : const Color(0xFF78350F).withOpacity(0.92),
+                      ? const Color(0xFF7F1D1D).withValues(alpha: 0.92)
+                      : const Color(0xFF78350F).withValues(alpha: 0.92),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
                     color: trip.trafficLevel == 'HEAVY' ? const Color(0xFFEF4444) : const Color(0xFFF59E0B),
@@ -675,7 +675,7 @@ class _TripScreenState extends State<TripScreen> {
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.4),
+                      color: Colors.black.withValues(alpha: 0.4),
                       blurRadius: 10,
                       offset: const Offset(0, 3),
                     ),
@@ -740,7 +740,7 @@ class _TripScreenState extends State<TripScreen> {
                 color: Colors.transparent,
                 shape: const CircleBorder(),
                 elevation: 4,
-                shadowColor: const Color(0xFF23201C).withOpacity(0.1),
+                shadowColor: const Color(0xFF23201C).withValues(alpha: 0.1),
                 child: InkWell(
                   onTap: _isLocating ? null : () => _locateMe(trip),
                   customBorder: const CircleBorder(),
@@ -786,7 +786,7 @@ class _TripScreenState extends State<TripScreen> {
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF23201C).withOpacity(0.2),
+                        color: const Color(0xFF23201C).withValues(alpha: 0.2),
                         blurRadius: 8,
                         offset: const Offset(0, 3),
                       )
@@ -904,9 +904,9 @@ class _TripScreenState extends State<TripScreen> {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          color: isUser ? NeonColors.primaryGreen.withOpacity(0.12) : NeonColors.surfaceMuted,
+          color: isUser ? NeonColors.primaryGreen.withValues(alpha: 0.12) : NeonColors.surfaceMuted,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: isUser ? NeonColors.primaryGreen.withOpacity(0.3) : NeonColors.border),
+          border: Border.all(color: isUser ? NeonColors.primaryGreen.withValues(alpha: 0.3) : NeonColors.border),
         ),
         child: Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: NeonColors.text)),
       ),
@@ -928,8 +928,8 @@ class _TripScreenState extends State<TripScreen> {
         boxShadow: [
           BoxShadow(
             color: isHighG
-                ? const Color(0xFFFF1744).withOpacity(0.35)
-                : const Color(0xFF23201C).withOpacity(0.06),
+                ? const Color(0xFFFF1744).withValues(alpha: 0.35)
+                : const Color(0xFF23201C).withValues(alpha: 0.06),
             blurRadius: isHighG ? 12 : 8,
             offset: const Offset(0, 2),
           ),
@@ -971,7 +971,7 @@ class _TripScreenState extends State<TripScreen> {
         border: Border.all(color: const Color(0xFFEF4444), width: 1.8),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFFEF4444).withOpacity(0.35),
+            color: const Color(0xFFEF4444).withValues(alpha: 0.35),
             blurRadius: 16,
             spreadRadius: 2,
           ),
@@ -986,7 +986,7 @@ class _TripScreenState extends State<TripScreen> {
               Container(
                 padding: const EdgeInsets.all(7),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEF4444).withOpacity(0.2),
+                  color: const Color(0xFFEF4444).withValues(alpha: 0.2),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(Icons.warning_amber_rounded, color: Color(0xFFF59E0B), size: 20),
@@ -1023,7 +1023,7 @@ class _TripScreenState extends State<TripScreen> {
                 child: Container(
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.1),
+                    color: Colors.white.withValues(alpha: 0.1),
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(Icons.close, color: Colors.white70, size: 16),
@@ -1103,8 +1103,8 @@ class _TripScreenState extends State<TripScreen> {
         boxShadow: [
           BoxShadow(
             color: isOverspeed
-                ? const Color(0xFFFF1744).withOpacity(0.35)
-                : const Color(0xFF23201C).withOpacity(0.06),
+                ? const Color(0xFFFF1744).withValues(alpha: 0.35)
+                : const Color(0xFF23201C).withValues(alpha: 0.06),
             blurRadius: isOverspeed ? 12 : 8,
             offset: const Offset(0, 2),
           ),
@@ -1166,7 +1166,7 @@ class _TripScreenState extends State<TripScreen> {
         border: Border.all(color: ringColor, width: 4.0),
         boxShadow: [
           BoxShadow(
-            color: ringColor.withOpacity(0.3),
+            color: ringColor.withValues(alpha: 0.3),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),

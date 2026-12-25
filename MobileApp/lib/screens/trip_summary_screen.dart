@@ -52,10 +52,10 @@ class TripSummaryScreen extends StatelessWidget {
               decoration: BoxDecoration(
                 color: NeonColors.card,
                 borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: scoreCol.withOpacity(0.3), width: 1.5),
+                border: Border.all(color: scoreCol.withValues(alpha: 0.3), width: 1.5),
                 boxShadow: [
                   BoxShadow(
-                    color: scoreCol.withOpacity(0.08),
+                    color: scoreCol.withValues(alpha: 0.08),
                     blurRadius: 16,
                     offset: const Offset(0, 4),
                   ),
@@ -67,7 +67,7 @@ class TripSummaryScreen extends StatelessWidget {
                     height: 80,
                     width: 80,
                     decoration: BoxDecoration(
-                      color: scoreCol.withOpacity(0.12),
+                      color: scoreCol.withValues(alpha: 0.12),
                       shape: BoxShape.circle,
                       border: Border.all(color: scoreCol, width: 3),
                     ),
@@ -116,7 +116,7 @@ class TripSummaryScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
-                      color: NeonColors.primaryGreen.withOpacity(0.3),
+                      color: NeonColors.primaryGreen.withValues(alpha: 0.3),
                       blurRadius: 10,
                       offset: const Offset(0, 4),
                     ),
@@ -142,10 +142,10 @@ class TripSummaryScreen extends StatelessWidget {
       decoration: BoxDecoration(
         color: NeonColors.card,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: isHighlight ? const Color(0xFF10B981).withOpacity(0.4) : NeonColors.border),
+        border: Border.all(color: isHighlight ? const Color(0xFF10B981).withValues(alpha: 0.4) : NeonColors.border),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(NeonColors.isDark ? 0.2 : 0.04),
+            color: Colors.black.withValues(alpha: NeonColors.isDark ? 0.2 : 0.04),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -156,7 +156,7 @@ class TripSummaryScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: isHighlight ? const Color(0xFF10B981).withOpacity(0.12) : NeonColors.surfaceMuted,
+              color: isHighlight ? const Color(0xFF10B981).withValues(alpha: 0.12) : NeonColors.surfaceMuted,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(icon, color: isHighlight ? const Color(0xFF10B981) : NeonColors.primaryGreen, size: 20),

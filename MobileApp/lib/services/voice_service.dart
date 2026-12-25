@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -8,24 +9,24 @@ class VoiceService {
   static final Map<String, DateTime> _categoryTimestamps = {};
   static final Set<String> _announcedZoneIds = {};
 
-  /// When true (default), voice talks ONLY when it's an emergency (SOS, Crash, Accident, Escalation).
+  /// When true, voice talks ONLY for emergencies (SOS, Crash, Accident, Escalation).
   /// Non-emergency voice announcements (routine tips, points, mission accepted, etc.) are silenced.
-  static bool emergencyOnlyMode = true;
+  static bool emergencyOnlyMode = false;
 
   static Future<void> init() async {
     if (_initialized) return;
     try {
       final prefs = await SharedPreferences.getInstance();
-      emergencyOnlyMode = prefs.getBool('sd_voice_emergency_only') ?? true;
+      emergencyOnlyMode = prefs.getBool('sd_voice_emergency_only') ?? false;
 
       await _tts.setLanguage("en-US");
       await _tts.setSpeechRate(0.48);
       await _tts.setVolume(1.0);
       await _tts.setPitch(1.0);
       _initialized = true;
-      print('[VoiceService] Text-To-Speech initialized (emergencyOnly: $emergencyOnlyMode).');
+      debugPrint('[VoiceService] Text-To-Speech initialized (emergencyOnly: $emergencyOnlyMode).');
     } catch (e) {
-      print('[VoiceService] TTS Init warning: $e');
+      debugPrint('[VoiceService] TTS Init warning: $e');
     }
   }
 
@@ -34,7 +35,7 @@ class VoiceService {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('sd_voice_emergency_only', enabled);
-      print('[VoiceService] Voice emergency-only mode changed to: $enabled');
+      debugPrint('[VoiceService] Voice emergency-only mode changed to: $enabled');
     } catch (_) {}
   }
 
@@ -63,7 +64,7 @@ class VoiceService {
 
     // If emergency-only mode is active, completely silence all non-emergency voice announcements
     if (emergencyOnlyMode && !isEmergency) {
-      print('[VoiceService] 🔇 Silenced non-emergency voice announcement: "$message"');
+      debugPrint('[VoiceService] 🔇 Silenced non-emergency voice announcement: "$message"');
       return;
     }
 
@@ -73,7 +74,7 @@ class VoiceService {
     if (!isEmergency) {
       // 1. Global Cooldown: Prevent any two voice alerts within 10 seconds of each other
       if (_lastGlobalSpokenTime != null && now.difference(_lastGlobalSpokenTime!).inSeconds < 10) {
-        print('[VoiceService] 🔇 Dropped non-critical voice alert (Global 10s cooldown active): "$message"');
+        debugPrint('[VoiceService] 🔇 Dropped non-critical voice alert (Global 10s cooldown active): "$message"');
         return;
       }
 
@@ -81,7 +82,7 @@ class VoiceService {
       final catKey = category ?? _deriveCategory(message);
       final lastCatTime = _categoryTimestamps[catKey];
       if (lastCatTime != null && now.difference(lastCatTime).inSeconds < cooldownSeconds) {
-        print('[VoiceService] 🔇 Dropped repetitive voice alert for "$catKey" (${cooldownSeconds}s cooldown active)');
+        debugPrint('[VoiceService] 🔇 Dropped repetitive voice alert for "$catKey" (${cooldownSeconds}s cooldown active)');
         return;
       }
 
@@ -94,10 +95,10 @@ class VoiceService {
       await init();
       // Stop any ongoing speech so messages don't overlap
       await _tts.stop();
-      print('[VoiceService] 🚨🔊 Spoken Alert: "$message"');
+      debugPrint('[VoiceService] 🚨🔊 Spoken Alert: "$message"');
       await _tts.speak(message);
     } catch (e) {
-      print('[VoiceService] Speak error: $e');
+      debugPrint('[VoiceService] Speak error: $e');
     }
   }
 

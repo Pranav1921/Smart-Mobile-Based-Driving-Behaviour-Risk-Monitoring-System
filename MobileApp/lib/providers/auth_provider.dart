@@ -88,7 +88,7 @@ class AuthProvider extends ChangeNotifier {
       }
     } catch (e) {
       _lastErrorMessage = "Login failed: $e";
-      print("Login error: $e");
+      debugPrint("Login error: $e");
     }
 
     _isAuthenticated = false;
@@ -206,24 +206,22 @@ class AuthProvider extends ChangeNotifier {
       );
 
       if (success) {
-        final profile = await login(driverId: email, password: password, regionId: regionId);
-        if (profile != null) {
-          _profile = _profile.copyWith(
-            yearsExperience: yearsExperience,
-            bloodGroup: bloodGroup,
-            licenseNumber: licenseNumber,
-            emergencyContactName: emergencyName,
-            emergencyContactPhone: emergencyPhone,
-            familyMemberName: emergencyName,
-            familyRelationship: familyRelationship ?? 'Parent',
-            familyWhatsappNumber: emergencyPhone,
-          );
-          await LocalStorageService.saveProfile(_profile);
-        }
-        return profile != null;
+        final loginSucceeded = await login(driverId: email, password: password, regionId: regionId);
+        _profile = _profile.copyWith(
+          yearsExperience: yearsExperience,
+          bloodGroup: bloodGroup,
+          licenseNumber: licenseNumber,
+          emergencyContactName: emergencyName,
+          emergencyContactPhone: emergencyPhone,
+          familyMemberName: emergencyName,
+          familyRelationship: familyRelationship ?? 'Parent',
+          familyWhatsappNumber: emergencyPhone,
+        );
+        await LocalStorageService.saveProfile(_profile);
+        return loginSucceeded;
       }
     } catch (e) {
-      print("Registration error: $e");
+      debugPrint("Registration error: $e");
     }
 
     _isLoading = false;

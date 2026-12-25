@@ -1,1 +1,1 @@
-/// Utility functions for sensor data processing and validation.
+// Utility functions for sensor data processing and validation.

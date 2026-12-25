@@ -59,7 +59,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.notifications_off_rounded, size: 64, color: NeonColors.subtext.withOpacity(0.1)),
+          Icon(Icons.notifications_off_rounded, size: 64, color: NeonColors.subtext.withValues(alpha: 0.1)),
           const SizedBox(height: 24),
           Text("STREAM CLEAR", style: TextStyle(color: NeonColors.subtext, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 3)),
         ],

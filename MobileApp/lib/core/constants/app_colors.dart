@@ -29,5 +29,5 @@ class AppColors {
   static const Color border = Color(0xFFE2E8F0);
   static const Color divider = Color(0xFFF1F5F9);
 
-  static Color get glowColor => primary.withOpacity(0.2);
+  static Color get glowColor => primary.withValues(alpha: 0.2);
 }
